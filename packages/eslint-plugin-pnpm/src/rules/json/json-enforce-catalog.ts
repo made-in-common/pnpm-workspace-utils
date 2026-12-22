@@ -124,6 +124,11 @@ export default createEslintRule<Options, MessageIds>({
         targetCatalog = resolvedConflicts.newCatalogName
       }
 
+      const alreadyDefined = !resolvedConflicts.conflicts && resolvedConflicts.existingSpecifier === specifier
+      if (shouldFix && !alreadyDefined && workspace.getCatalogOwner?.(targetCatalog)?.readonly) {
+        shouldFix = false
+      }
+
       context.report({
         node: property.value as any,
         messageId: 'expectCatalog',
@@ -133,9 +138,11 @@ export default createEslintRule<Options, MessageIds>({
         },
         fix: shouldFix
           ? (fixer) => {
-              workspace.queueChange(() => {
-                workspace.setPackage(targetCatalog, packageName, specifier)
-              })
+              if (!alreadyDefined) {
+                workspace.queueChange(() => {
+                  workspace.setPackage(targetCatalog, packageName, specifier)
+                })
+              }
 
               return fixer.replaceText(
                 property.value as any,

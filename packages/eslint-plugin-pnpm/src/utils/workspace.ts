@@ -1,14 +1,16 @@
 import type { RuleContext } from '@typescript-eslint/utils/ts-eslint'
-import type { PnpmWorkspaceYamlExtended } from './_read'
+import type { PnpmWorkspaceYamlExtended, WorkspaceFileInfo, WorkspaceOwnedCatalog } from './_read'
 import { posix } from 'node:path'
-import { dirname, isAbsolute, normalize, relative, resolve } from 'pathe'
+import { basename, dirname, isAbsolute, normalize, relative, resolve } from 'pathe'
 import picomatch from 'picomatch'
+import { getCatalogEntries, isGroupedCatalog } from 'pnpm-workspace-yaml'
 import { escapePath, globSync } from 'tinyglobby'
 import { createPnpmWorkspace, findPnpmWorkspace, readPnpmWorkspace } from './_read'
 
 const WORKSPACE_CACHE_TIME = 10_000
 const ESCAPING_BACKSLASHES = /\\(?=[()[\]{}!*+?@|])/g
 const SEPARATOR_BACKSLASHES = /\\(?![()[\]{}!*+?@|])/g
+const YAML_EXT_RE = /\.ya?ml$/i
 const PACKAGE_JSON_GLOB_IGNORE = [
   '**/node_modules/**',
   '**/dist/**',
@@ -17,6 +19,24 @@ const PACKAGE_JSON_GLOB_IGNORE = [
 
 const workspaces: Record<string, PnpmWorkspaceYamlExtended | undefined> = {}
 const packageJsonPathCache = new Map<string, Set<string>>()
+
+export interface WorkspaceYamlTarget {
+  workspace: PnpmWorkspaceYamlExtended
+  file: WorkspaceFileInfo
+}
+
+function getCachedPnpmWorkspace(workspacePath: string): PnpmWorkspaceYamlExtended | undefined {
+  let workspace = workspaces[workspacePath]
+  if (workspace && !workspace.hasQueue() && Date.now() - workspace.lastRead > WORKSPACE_CACHE_TIME) {
+    workspaces[workspacePath] = undefined
+    workspace = undefined
+  }
+  if (!workspace) {
+    workspace = readPnpmWorkspace(workspacePath)
+    workspaces[workspacePath] = workspace
+  }
+  return workspace
+}
 
 export function getPnpmWorkspace(
   context: RuleContext<any, any>,
@@ -31,16 +51,98 @@ export function getPnpmWorkspace(
     else
       throw new Error('pnpm-workspace.yaml not found')
   }
-  let workspace = workspaces[workspacePath]
-  if (workspace && !workspace.hasQueue() && Date.now() - workspace.lastRead > WORKSPACE_CACHE_TIME) {
-    workspaces[workspacePath] = undefined
-    workspace = undefined
+  return getCachedPnpmWorkspace(workspacePath)
+}
+
+function createFallbackRootFileInfo(workspace: PnpmWorkspaceYamlExtended): WorkspaceFileInfo {
+  return {
+    filepath: normalize(workspace.filepath),
+    displayName: 'pnpm-workspace.yaml',
+    isRoot: true,
+    readonly: false,
+    getDocument: () => workspace.getDocument(),
+    toJSON: () => workspace.toJSON(),
+    setContent: content => workspace.setContent(content),
   }
-  if (!workspace) {
-    workspace = readPnpmWorkspace(workspacePath)
-    workspaces[workspacePath] = workspace
+}
+
+export function getWorkspaceYamlTarget(
+  context: RuleContext<any, any>,
+): WorkspaceYamlTarget | undefined {
+  const filename = context.filename
+  if (!filename)
+    return undefined
+
+  if (basename(filename) === 'pnpm-workspace.yaml') {
+    const workspace = getPnpmWorkspace(context)
+    if (!workspace || normalize(workspace.filepath) !== normalize(filename))
+      return undefined
+    const file = workspace.getFile?.(filename) ?? createFallbackRootFileInfo(workspace)
+    return { workspace, file }
   }
-  return workspace
+
+  if (!YAML_EXT_RE.test(filename))
+    return undefined
+
+  const resolvedFilename = isAbsolute(filename)
+    ? filename
+    : resolve(context.cwd || '.', filename)
+
+  const candidates = new Set<string>()
+  const fromFile = findPnpmWorkspace(resolvedFilename)
+  if (fromFile)
+    candidates.add(fromFile)
+  if (context.cwd) {
+    const fromCwd = findPnpmWorkspace(resolve(context.cwd, 'pnpm-workspace.yaml'))
+    if (fromCwd)
+      candidates.add(fromCwd)
+  }
+
+  for (const workspacePath of candidates) {
+    const workspace = getCachedPnpmWorkspace(workspacePath)
+    const file = workspace?.getFile?.(resolvedFilename)
+    if (workspace && file && !file.readonly) {
+      return { workspace, file }
+    }
+  }
+
+  return undefined
+}
+
+export function getWorkspaceOwnedCatalogs(
+  workspace: PnpmWorkspaceYamlExtended,
+  fallbackFile: WorkspaceFileInfo,
+): WorkspaceOwnedCatalog[] {
+  if (workspace.getOwnedCatalogs)
+    return workspace.getOwnedCatalogs()
+
+  const json = fallbackFile.toJSON() || {}
+  const catalogs: WorkspaceOwnedCatalog[] = []
+  if (json.catalogs) {
+    for (const [name, catalog] of Object.entries(json.catalogs)) {
+      if (name === 'default' && json.catalog !== undefined)
+        continue
+      catalogs.push({
+        name,
+        entries: getCatalogEntries(catalog),
+        pathPrefix: isGroupedCatalog(catalog)
+          ? ['catalogs', name, 'entries']
+          : ['catalogs', name],
+        owner: fallbackFile,
+      })
+    }
+  }
+  if (json.catalog !== undefined) {
+    catalogs.push({
+      name: 'default',
+      entries: getCatalogEntries(json.catalog),
+      pathPrefix: isGroupedCatalog(json.catalog)
+        ? ['catalog', 'entries']
+        : ['catalog'],
+      owner: fallbackFile,
+    })
+  }
+  return catalogs
 }
 
 export function getWorkspacePackageJsonPaths(workspace: PnpmWorkspaceYamlExtended): Set<string> {
@@ -57,7 +159,10 @@ export function getWorkspacePackageJsonPaths(workspace: PnpmWorkspaceYamlExtende
 }
 
 function getWorkspacePackageJsonGlobs(workspace: PnpmWorkspaceYamlExtended): { include: string[], exclude: string[] } | undefined {
-  const packages = workspace.toJSON()?.packages
+  const packagesOwner = workspace.getSettingOwner?.(['packages'])
+  const packages = packagesOwner
+    ? packagesOwner.toJSON()?.packages
+    : workspace.toJSON()?.packages
   if (packages === undefined) {
     return {
       include: ['**/package.json'],
@@ -66,10 +171,28 @@ function getWorkspacePackageJsonGlobs(workspace: PnpmWorkspaceYamlExtended): { i
   }
   if (!Array.isArray(packages))
     return undefined
-  return getPackageJsonPatterns(packages)
+
+  const root = resolve(dirname(workspace.filepath))
+  const packagesDir = packagesOwner
+    ? resolve(dirname(packagesOwner.filepath))
+    : root
+  const relDir = relative(root, packagesDir)
+  return getPackageJsonPatterns(packages, relDir)
 }
 
-function getPackageJsonPatterns(packages: string[]): { include: string[], exclude: string[] } | undefined {
+function rebasePackagePattern(pattern: string, relDir: string): string {
+  if (!relDir || relDir === '.')
+    return pattern
+  const normalized = pattern.replace(SEPARATOR_BACKSLASHES, '/')
+  if (isAbsolute(normalized.replace(ESCAPING_BACKSLASHES, '')))
+    return pattern
+  return posix.normalize(posix.join(escapePath(relDir), normalized))
+}
+
+function getPackageJsonPatterns(
+  packages: string[],
+  relDir = '',
+): { include: string[], exclude: string[] } | undefined {
   const include: string[] = []
   const exclude = [...PACKAGE_JSON_GLOB_IGNORE]
 
@@ -77,10 +200,16 @@ function getPackageJsonPatterns(packages: string[]): { include: string[], exclud
     if (typeof pattern !== 'string')
       return undefined
 
-    if (pattern.startsWith('!'))
-      exclude.push(toPackageJsonGlob(pattern.slice(1)))
-    else
-      include.push(toPackageJsonGlob(pattern))
+    if (pattern.startsWith('!')) {
+      const inner = pattern.slice(1)
+      const rebased = inner[0] === '!' && inner[1] !== '('
+        ? inner
+        : rebasePackagePattern(inner, relDir)
+      exclude.push(toPackageJsonGlob(rebased))
+    }
+    else {
+      include.push(toPackageJsonGlob(rebasePackagePattern(pattern, relDir)))
+    }
   }
 
   return { include, exclude }

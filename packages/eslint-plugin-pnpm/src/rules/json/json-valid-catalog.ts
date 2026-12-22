@@ -66,7 +66,7 @@ export default createEslintRule<Options, MessageIds>({
       },
     ],
     messages: {
-      invalidCatalog: 'Catalog "{{specifier}}" for package "{{packageName}}" is not defined in `pnpm-workspace.yaml`.',
+      invalidCatalog: 'Catalog "{{specifier}}" for package "{{packageName}}" is not defined in `{{file}}`.',
     },
   },
   defaultOptions: [{}],
@@ -89,18 +89,23 @@ export default createEslintRule<Options, MessageIds>({
       const currentCatalog = specifier.replace(/^catalog:/, '').trim() || 'default'
       const existingCatalogs = workspace.getPackageCatalogs(packageName)
       if (!existingCatalogs.includes(currentCatalog)) {
+        const owner = workspace.getCatalogOwner?.(currentCatalog)
+        const file = owner?.displayName || 'pnpm-workspace.yaml'
+        const canAutoInsert = autoInsert && !owner?.readonly
+
         context.report({
           node: property.value as any,
           messageId: 'invalidCatalog',
           data: {
             specifier,
             packageName,
+            file,
           },
-          fix: (!autofix || (!autoInsert && !existingCatalogs.length))
+          fix: (!autofix || (!canAutoInsert && !existingCatalogs.length))
             ? undefined
             : (fixer) => {
                 let catalog = existingCatalogs[0]
-                if (!catalog && autoInsert) {
+                if (!catalog && canAutoInsert) {
                   catalog = currentCatalog
                   // In a case this might conflicts with the `enforce-catalog` rule,
                   // we set pre to have lower priority

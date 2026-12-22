@@ -26,11 +26,14 @@ export interface PnpmWorkspaceYamlGroupedOverrides {
 
 export type PnpmWorkspaceYamlOverrides = Record<string, string> | PnpmWorkspaceYamlGroupedOverrides
 
+export type PnpmWorkspaceYamlInclude = Record<string, '*' | string[]>
+
 export interface PnpmWorkspaceYamlSchema {
   packages?: string[]
   overrides?: PnpmWorkspaceYamlOverrides
   catalog?: PnpmWorkspaceYamlCatalog
   catalogs?: Record<string, PnpmWorkspaceYamlNamedCatalog>
+  include?: PnpmWorkspaceYamlInclude
 }
 
 const GROUPED_CATALOG_MODES = new Set(['manual', 'strict', 'prefer'])

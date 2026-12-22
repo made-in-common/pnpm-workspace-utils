@@ -1,8 +1,7 @@
-import { basename, normalize } from 'pathe'
 import { getCatalogEntries, isGroupedCatalog } from 'pnpm-workspace-yaml'
 import { isMap, isScalar } from 'yaml'
 import { createEslintRule } from '../../utils/create'
-import { getPnpmWorkspace } from '../../utils/workspace'
+import { getWorkspaceYamlTarget } from '../../utils/workspace'
 
 export const RULE_NAME = 'yaml-no-anonymous-catalog'
 export type MessageIds = 'unexpectedAnonymousCatalog'
@@ -22,19 +21,17 @@ export default createEslintRule<Options, MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    if (basename(context.filename) !== 'pnpm-workspace.yaml')
+    const target = getWorkspaceYamlTarget(context)
+    if (!target)
       return {}
 
-    const workspace = getPnpmWorkspace(context)
-    if (!workspace || normalize(workspace.filepath) !== normalize(context.filename))
-      return {}
-
+    const { workspace, file } = target
     if (workspace.hasChanged() || workspace.hasQueue())
       return {}
 
-    workspace.setContent(context.sourceCode.text)
+    file.setContent(context.sourceCode.text)
 
-    const contents = workspace.getDocument().contents
+    const contents = file.getDocument().contents
     if (!isMap(contents))
       return {}
 
@@ -46,7 +43,7 @@ export default createEslintRule<Options, MessageIds>({
     if (!catalogPair || !isScalar(catalogPair.key) || !catalogPair.key.range)
       return {}
 
-    const parsed = workspace.toJSON() || {}
+    const parsed = file.toJSON() || {}
     let reportKey = catalogPair.key
 
     if (isGroupedCatalog(parsed.catalog)) {
