@@ -217,6 +217,65 @@ const valids: ValidTestCase[] = [
       },
     ],
   },
+  // Object requiredFields - existing custom value passes untouched
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+      minimumReleaseAge: 720,
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+  },
+  // Object requiredFields - existing falsy / null / empty values pass untouched
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+      minimumReleaseAge: 0,
+      blockExoticSubdeps: false,
+      trustPolicy: '',
+      nullableField: null,
+      onlyBuiltDependencies: [],
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+          blockExoticSubdeps: true,
+          trustPolicy: 'no-downgrade',
+          nullableField: 'default',
+          onlyBuiltDependencies: ['esbuild'],
+        },
+      },
+    ],
+  },
+  // Mixed array requiredFields - all present with custom values
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+      trustPolicy: 'off',
+      minimumReleaseAge: 720,
+      blockExoticSubdeps: false,
+    }),
+    options: [
+      {
+        requiredFields: [
+          'trustPolicy',
+          {
+            minimumReleaseAge: 1440,
+            blockExoticSubdeps: true,
+          },
+        ],
+      },
+    ],
+  },
 ]
 
 const invalids: InvalidTestCase[] = [
@@ -865,6 +924,564 @@ const invalids: InvalidTestCase[] = [
           - packages/*
 
         linkWorkspacePackages: false"
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - missing field autofixed',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - multiple missing fields autofixed in order',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+          blockExoticSubdeps: true,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge", "blockExoticSubdeps"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+        blockExoticSubdeps: true
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - empty pnpm-workspace.yaml autofixed cleanly',
+    filename: 'pnpm-workspace.yaml',
+    code: '',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+          blockExoticSubdeps: true,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge", "blockExoticSubdeps"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+        blockExoticSubdeps: true
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - only missing field inserted, existing custom value preserved',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+      minimumReleaseAge: 720,
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+          blockExoticSubdeps: true,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"blockExoticSubdeps"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "blockExoticSubdeps: true
+
+        packages:
+          - packages/*
+        minimumReleaseAge: 720
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - undefined value reported without autofix',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+          trustPolicy: undefined,
+        },
+      },
+    ],
+    verifyAfterFix: false,
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"trustPolicy"' },
+      },
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Mixed array requiredFields - non-autofixable string and autofixable object',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: [
+          'trustPolicy',
+          {
+            minimumReleaseAge: 1440,
+            blockExoticSubdeps: true,
+          },
+        ],
+      },
+    ],
+    verifyAfterFix: false,
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"trustPolicy"' },
+      },
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge", "blockExoticSubdeps"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+        blockExoticSubdeps: true
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Mixed array requiredFields - present string and complex block-style object default',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: [
+          'packages',
+          {
+            minimumReleaseAge: 1440,
+            onlyBuiltDependencies: ['esbuild'],
+          },
+        ],
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge", "onlyBuiltDependencies"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+        onlyBuiltDependencies:
+          - esbuild
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - falsy default values are autofixed',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 0,
+          blockExoticSubdeps: false,
+          customNote: '',
+          nullableField: null,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge", "blockExoticSubdeps", "customNote", "nullableField"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 0
+        blockExoticSubdeps: false
+        customNote: ""
+        nullableField: null
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - autofix disabled does not provide fix',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        autofix: false,
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+  },
+  {
+    name: 'Object requiredFields with settings option (different keys)',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+      onlyBuiltDependencies: ['vite'],
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+      {
+        messageId: 'settingMismatch',
+        data: {
+          key: 'onlyBuiltDependencies',
+          expected: JSON.stringify(['esbuild']),
+          actual: JSON.stringify(['vite']),
+        },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+
+        packages:
+          - packages/*
+
+        onlyBuiltDependencies:
+          - esbuild
+
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields with settings option (overlapping missing key)',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+        settings: {
+          minimumReleaseAge: 720,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+      {
+        messageId: 'settingMismatch',
+        data: {
+          key: 'minimumReleaseAge',
+          expected: '720',
+          actual: 'undefined',
+        },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "
+        minimumReleaseAge: 720
+
+
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Mixed array requiredFields - duplicate key keeps default value',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: [
+          { minimumReleaseAge: 1440 },
+          'minimumReleaseAge',
+        ],
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "minimumReleaseAge: 1440
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - preserves document start marker',
+    filename: 'pnpm-workspace.yaml',
+    code: '---\npackages: []\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "---
+        minimumReleaseAge: 1440
+
+        packages: []
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - preserves YAML directive and document start marker',
+    filename: 'pnpm-workspace.yaml',
+    code: '%YAML 1.2\n---\npackages: []\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "%YAML 1.2
+        ---
+        minimumReleaseAge: 1440
+
+        packages: []
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - inserts into flow mapping',
+    filename: 'pnpm-workspace.yaml',
+    code: '{packages: []}\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "{ packages: [], minimumReleaseAge: 1440 }
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - preserves directive with flow mapping',
+    filename: 'pnpm-workspace.yaml',
+    code: '%YAML 1.2\n---\n{packages: []}\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "%YAML 1.2
+        ---
+        { packages: [], minimumReleaseAge: 1440 }
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - empty document with start marker',
+    filename: 'pnpm-workspace.yaml',
+    code: '---\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "---
+        minimumReleaseAge: 1440
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - preserves __proto__ as an own field',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: JSON.parse('{"__proto__":1440}'),
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"__proto__"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "__proto__: 1440
+
+        packages:
+          - packages/*
+        "
       `)
     },
   },
