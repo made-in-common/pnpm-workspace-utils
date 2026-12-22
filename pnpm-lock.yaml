@@ -195,6 +195,9 @@ catalogs:
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
+    '@types/picomatch':
+      specifier: ^4.0.3
+      version: 4.0.3
     '@typescript-eslint/parser':
       specifier: ^8.76.0
       version: 8.76.0
@@ -250,6 +253,9 @@ catalogs:
     pathe:
       specifier: ^2.0.3
       version: 2.0.3
+    picomatch:
+      specifier: ^4.0.7
+      version: 4.0.7
     tinyglobby:
       specifier: ^0.2.17
       version: 0.2.17
@@ -292,6 +298,9 @@ importers:
       '@types/node':
         specifier: catalog:dev
         version: 26.6.12
+      '@types/picomatch':
+        specifier: catalog:dev
+        version: 4.0.3
       '@typescript-eslint/utils':
         specifier: catalog:dev
         version: 8.76.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
@@ -367,6 +376,9 @@ importers:
       pathe:
         specifier: catalog:prod
         version: 2.0.3
+      picomatch:
+        specifier: catalog:prod
+        version: 4.0.7
       pnpm-workspace-yaml:
         specifier: workspace:*
         version: link:../pnpm-workspace-yaml
@@ -1094,6 +1106,9 @@ packages:
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
+
+  '@types/picomatch@4.0.3':
+    resolution: {integrity: sha512-iG0T6+nYJ9FAPmx9SsUlnwcq1ZVRuCXcVEvWnntoPlrOpwtSTKNDC9uVAxTsC3PUvJ+99n4RpAcNgBbHX3JSnQ==}
 
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
@@ -3164,6 +3179,8 @@ snapshots:
   '@types/node@26.6.12':
     dependencies:
       undici-types: 8.9.0
+
+  '@types/picomatch@4.0.3': {}
 
   '@types/unist@3.0.3': {}
 

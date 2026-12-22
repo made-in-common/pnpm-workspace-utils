@@ -66,3 +66,134 @@ packages:
   expect(isWorkspacePackageJson('package.json', withInvalidPackages)).toBe(true)
   expect(isWorkspacePackageJson('packages/eslint-plugin-pnpm/package.json', withInvalidPackages)).toBe(false)
 })
+
+it('matches nested patterns and excludes dist, build and node_modules', () => {
+  const workspace = createWorkspace(`
+packages:
+  - packages/**
+  - '*/eslint-plugin-pnpm/'
+  - '!packages/pnpm-workspace-yaml/**'
+`)
+
+  expect(isWorkspacePackageJson('packages/eslint-plugin-pnpm/package.json', workspace)).toBe(true)
+  expect(isWorkspacePackageJson('packages/pnpm-workspace-yaml/package.json', workspace)).toBe(false)
+  expect(isWorkspacePackageJson('packages/eslint-plugin-pnpm/dist/package.json', workspace)).toBe(false)
+  expect(isWorkspacePackageJson('packages/eslint-plugin-pnpm/build/package.json', workspace)).toBe(false)
+  expect(isWorkspacePackageJson('packages/eslint-plugin-pnpm/node_modules/pathe/package.json', workspace)).toBe(false)
+  expect(isWorkspacePackageJson('packages/.hidden/package.json', workspace)).toBe(false)
+})
+
+it('matches a path even if the file does not exist yet', () => {
+  const workspace = createWorkspace(`
+packages:
+  - packages/*
+`)
+
+  expect(isWorkspacePackageJson('packages/new-package/package.json', workspace)).toBe(true)
+})
+
+it('matches absolute and Windows-style paths', () => {
+  const workspace = createWorkspace(`
+packages:
+  - packages/*
+`)
+
+  expect(isWorkspacePackageJson(resolve('packages/a/package.json'), workspace)).toBe(true)
+  expect(isWorkspacePackageJson('packages\\a\\package.json', workspace)).toBe(true)
+  expect(isWorkspacePackageJson(resolve('package.json').replaceAll('/', '\\'), workspace)).toBe(true)
+  expect(isWorkspacePackageJson(resolve('../outside/package.json'), workspace)).toBe(false)
+})
+
+it('ignores double negated patterns like tinyglobby', () => {
+  const workspace = createWorkspace(`
+packages:
+  - packages/*
+  - '!!packages/pnpm-workspace-yaml'
+`)
+
+  expect(isWorkspacePackageJson('packages/eslint-plugin-pnpm/package.json', workspace)).toBe(true)
+  expect(isWorkspacePackageJson('packages/pnpm-workspace-yaml/package.json', workspace)).toBe(true)
+})
+
+it('matches absolute patterns relative to the workspace root', () => {
+  const workspace = createWorkspace(`
+packages:
+  - ${resolve('packages/*')}
+`)
+
+  expect(isWorkspacePackageJson('packages/eslint-plugin-pnpm/package.json', workspace)).toBe(true)
+  expect(isWorkspacePackageJson('examples/demo/package.json', workspace)).toBe(false)
+})
+
+it('excludes ignored ancestor directories even when a dot-directory is matched', () => {
+  const workspace = createWorkspace(`
+packages:
+  - packages/**/.hidden
+`)
+
+  expect(isWorkspacePackageJson('packages/a/src/.hidden/package.json', workspace)).toBe(true)
+  expect(isWorkspacePackageJson('packages/a/dist/.hidden/package.json', workspace)).toBe(false)
+  expect(isWorkspacePackageJson('packages/a/build/.hidden/package.json', workspace)).toBe(false)
+  expect(isWorkspacePackageJson('packages/a/node_modules/.hidden/package.json', workspace)).toBe(false)
+})
+
+it('preserves glob escape sequences in include and exclude patterns', () => {
+  const included = createWorkspace(`
+packages:
+  - 'packages/\\[a\\]/package.json'
+  - 'packages/\\[b\\]'
+  - '\\[c\\]/package.json'
+`)
+
+  expect(isWorkspacePackageJson('packages/[a]/package.json', included)).toBe(true)
+  expect(isWorkspacePackageJson('packages/a/package.json', included)).toBe(false)
+  expect(isWorkspacePackageJson('packages/[b]/package.json', included)).toBe(true)
+  expect(isWorkspacePackageJson('packages/b/package.json', included)).toBe(false)
+  expect(isWorkspacePackageJson('[c]/package.json', included)).toBe(true)
+  expect(isWorkspacePackageJson('c/package.json', included)).toBe(false)
+
+  const excluded = createWorkspace(`
+packages:
+  - packages/*
+  - '!packages/\\[a\\]/package.json'
+`)
+
+  expect(isWorkspacePackageJson('packages/a/package.json', excluded)).toBe(true)
+  expect(isWorkspacePackageJson('packages/[a]/package.json', excluded)).toBe(false)
+})
+
+it('relativizes escaped absolute patterns when workspace root contains glob characters', () => {
+  const root = resolve('[workspace]')
+  const workspace = {
+    ...createWorkspace(`
+packages:
+  - '${root.replace('[workspace]', '\\[workspace\\]')}/packages/*'
+  - '!${root.replace('[workspace]', '\\[workspace\\]')}/packages/excluded'
+`),
+    filepath: `${root}/pnpm-workspace.yaml`,
+  }
+
+  expect(isWorkspacePackageJson(`${root}/packages/a/package.json`, workspace)).toBe(true)
+  expect(isWorkspacePackageJson(`${root}/packages/excluded/package.json`, workspace)).toBe(false)
+})
+
+it('normalizes backslash directory separators in patterns without breaking glob escapes', () => {
+  const included = createWorkspace(`
+packages:
+  - 'packages\\a'
+  - 'packages\\b\\package.json'
+`)
+
+  expect(isWorkspacePackageJson('packages/a/package.json', included)).toBe(true)
+  expect(isWorkspacePackageJson('packages/b/package.json', included)).toBe(true)
+  expect(isWorkspacePackageJson('packages/c/package.json', included)).toBe(false)
+
+  const excluded = createWorkspace(`
+packages:
+  - packages/*
+  - '!packages\\excluded'
+`)
+
+  expect(isWorkspacePackageJson('packages/a/package.json', excluded)).toBe(true)
+  expect(isWorkspacePackageJson('packages/excluded/package.json', excluded)).toBe(false)
+})
