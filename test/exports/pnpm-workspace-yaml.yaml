@@ -1,2 +1,6 @@
 .:
+  getCatalogEntries: function
+  getOverridesRules: function
+  isGroupedCatalog: function
+  isGroupedOverrides: function
   parsePnpmWorkspaceYaml: function
