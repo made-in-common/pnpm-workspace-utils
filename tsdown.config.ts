@@ -6,11 +6,11 @@ export default defineConfig({
   },
   entry: ['src/index.ts'],
   tsconfig: './tsconfig.build.json',
-  dts: {
-    tsgo: true,
-  },
+  dts: true,
   exports: {
     devExports: 'dev',
   },
-  inlineOnly: ['@antfu/utils'],
+  deps: {
+    onlyBundle: ['@antfu/utils'],
+  },
 })
