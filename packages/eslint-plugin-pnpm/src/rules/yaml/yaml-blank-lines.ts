@@ -33,7 +33,9 @@ function isRelated(a: AST.YAMLPair, b: AST.YAMLPair): boolean {
   if (!keyA || !keyB)
     return false
 
-  const [short, long] = keyA.length < keyB.length ? [keyA, keyB] : [keyB, keyA]
+  const [short, long] = keyA.length < keyB.length
+    ? [keyA, keyB]
+    : [keyB, keyA]
   return long.length > short.length
     && long.startsWith(short)
     && long[short.length] === long[short.length].toUpperCase()
@@ -62,7 +64,9 @@ export default createEslintRule<Options, MessageIds>({
 
     const { sourceCode } = context
     const ast = sourceCode.ast as unknown as AST.YAMLProgram
-    const eol = sourceCode.text.includes('\r\n') ? '\r\n' : '\n'
+    const eol = sourceCode.text.includes('\r\n')
+      ? '\r\n'
+      : '\n'
 
     for (const doc of ast.body) {
       const content = doc.content
@@ -90,8 +94,11 @@ export default createEslintRule<Options, MessageIds>({
           expectedBefore.set(pair, 0)
 
         const previous = groups[index - 1]
-        if (previous)
-          expectedBefore.set(group[0], previous.some(isMultiline) || group.some(isMultiline) ? 1 : 0)
+        if (previous) {
+          expectedBefore.set(group[0], previous.some(isMultiline) || group.some(isMultiline)
+            ? 1
+            : 0)
+        }
       }
 
       for (let i = 1; i < pairs.length; i++) {
@@ -127,7 +134,11 @@ export default createEslintRule<Options, MessageIds>({
         context.report({
           loc: pair.key?.loc ?? pair.loc,
           messageId,
-          data: { key: pair.key ? sourceCode.text.slice(...pair.key.range) : '' },
+          data: {
+            key: pair.key
+              ? sourceCode.text.slice(...pair.key.range)
+              : '',
+          },
           fix: fixer => fixer.replaceTextRange([start, end], eol.repeat(expected)),
         })
       }

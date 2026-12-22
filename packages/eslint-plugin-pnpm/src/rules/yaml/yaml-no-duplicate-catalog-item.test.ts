@@ -36,7 +36,9 @@ const valids: ValidTestCase[] = [
         },
       },
     }),
-    options: [{ checkDuplicates: 'exact-version' }],
+    options: [
+      { checkDuplicates: 'exact-version' },
+    ],
   },
   // Different version ranges (valid with exact-version mode)
   {
@@ -54,7 +56,9 @@ const valids: ValidTestCase[] = [
         },
       },
     }),
-    options: [{ checkDuplicates: 'exact-version' }],
+    options: [
+      { checkDuplicates: 'exact-version' },
+    ],
   },
 ]
 
@@ -78,7 +82,12 @@ const invalids: InvalidTestCase[] = [
     errors: [
       {
         messageId: 'duplicateCatalogItem',
-        data: { name: 'lodash', version: '^4.17.21', currentCatalog: 'dev', existingCatalog: 'prod' },
+        data: {
+          name: 'lodash',
+          version: '^4.17.21',
+          currentCatalog: 'dev',
+          existingCatalog: 'prod',
+        },
       },
     ],
   },
@@ -98,11 +107,18 @@ const invalids: InvalidTestCase[] = [
         },
       },
     }),
-    options: [{ checkDuplicates: 'name-only' }],
+    options: [
+      { checkDuplicates: 'name-only' },
+    ],
     errors: [
       {
         messageId: 'duplicateCatalogItem',
-        data: { name: 'typescript', version: '^5', currentCatalog: 'modern', existingCatalog: 'legacy' },
+        data: {
+          name: 'typescript',
+          version: '^5',
+          currentCatalog: 'modern',
+          existingCatalog: 'legacy',
+        },
       },
     ],
   },
@@ -127,11 +143,21 @@ const invalids: InvalidTestCase[] = [
     errors: [
       {
         messageId: 'duplicateCatalogItem',
-        data: { name: 'eslint', version: '~8.57.0', currentCatalog: 'patch', existingCatalog: 'minor' },
+        data: {
+          name: 'eslint',
+          version: '~8.57.0',
+          currentCatalog: 'patch',
+          existingCatalog: 'minor',
+        },
       },
       {
         messageId: 'duplicateCatalogItem',
-        data: { name: 'lodash', version: '^4.17.21', currentCatalog: 'patch', existingCatalog: 'minor' },
+        data: {
+          name: 'lodash',
+          version: '^4.17.21',
+          currentCatalog: 'patch',
+          existingCatalog: 'minor',
+        },
       },
     ],
   },

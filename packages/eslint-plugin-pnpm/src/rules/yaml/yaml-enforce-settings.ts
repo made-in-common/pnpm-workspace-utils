@@ -108,7 +108,9 @@ export default createEslintRule<Options, MessageIds>({
           end: context.sourceCode.getLocFromIndex(0),
         },
         messageId: 'requiredFieldsMissing',
-        data: { keys: missingFields.map(i => JSON.stringify(i)).join(', ') },
+        data: {
+          keys: missingFields.map(i => JSON.stringify(i)).join(', '),
+        },
       })
     }
 
@@ -133,7 +135,9 @@ export default createEslintRule<Options, MessageIds>({
       const node = doc.getIn([key], true) as YAMLScalar | YAMLMap | undefined
       const actualValue = parsed[key]
       const expectedStr = JSON.stringify(value)
-      const actualStr = actualValue !== undefined ? JSON.stringify(actualValue) : 'undefined'
+      const actualStr = actualValue !== undefined
+        ? JSON.stringify(actualValue)
+        : 'undefined'
 
       if (!node) {
         if (parsed[key] != null) {
