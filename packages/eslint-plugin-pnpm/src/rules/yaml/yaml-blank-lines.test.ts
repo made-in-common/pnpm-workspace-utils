@@ -157,8 +157,14 @@ const invalids: InvalidTestCase[] = [
       '',
     ].join('\n'),
     errors: [
-      { messageId: 'unexpectedBlankLine', data: { key: 'shamefullyHoist' } },
-      { messageId: 'unexpectedBlankLine', data: { key: 'shellEmulator' } },
+      {
+        messageId: 'unexpectedBlankLine',
+        data: { key: 'shamefullyHoist' },
+      },
+      {
+        messageId: 'unexpectedBlankLine',
+        data: { key: 'shellEmulator' },
+      },
     ],
     output: [
       'strictPeerDependencies: false',
@@ -177,7 +183,12 @@ const invalids: InvalidTestCase[] = [
       '    vitest: ^3.0.0',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'missingBlankLine', data: { key: 'catalogs' } }],
+    errors: [
+      {
+        messageId: 'missingBlankLine',
+        data: { key: 'catalogs' },
+      },
+    ],
     output: [
       'shellEmulator: true',
       '',
@@ -196,7 +207,12 @@ const invalids: InvalidTestCase[] = [
       'shellEmulator: true',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'missingBlankLine', data: { key: 'shellEmulator' } }],
+    errors: [
+      {
+        messageId: 'missingBlankLine',
+        data: { key: 'shellEmulator' },
+      },
+    ],
     output: [
       'packages:',
       '  - packages/*',
@@ -215,7 +231,12 @@ const invalids: InvalidTestCase[] = [
       '  esbuild: true',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'missingBlankLine', data: { key: 'allowBuilds' } }],
+    errors: [
+      {
+        messageId: 'missingBlankLine',
+        data: { key: 'allowBuilds' },
+      },
+    ],
     output: [
       'packages:',
       '  - packages/*',
@@ -237,7 +258,12 @@ const invalids: InvalidTestCase[] = [
       '  - packages/*',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'extraBlankLines', data: { key: 'packages' } }],
+    errors: [
+      {
+        messageId: 'extraBlankLines',
+        data: { key: 'packages' },
+      },
+    ],
     output: [
       'shellEmulator: true',
       '',
@@ -255,7 +281,12 @@ const invalids: InvalidTestCase[] = [
       '  - packages/*',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'missingBlankLine', data: { key: 'packages' } }],
+    errors: [
+      {
+        messageId: 'missingBlankLine',
+        data: { key: 'packages' },
+      },
+    ],
     output: [
       'shellEmulator: true # required',
       '',
@@ -273,7 +304,12 @@ const invalids: InvalidTestCase[] = [
       '  - packages/*',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'missingBlankLine', data: { key: '\'packages\'' } }],
+    errors: [
+      {
+        messageId: 'missingBlankLine',
+        data: { key: '\'packages\'' },
+      },
+    ],
     output: [
       'shellEmulator: true',
       '',
@@ -292,7 +328,12 @@ const invalids: InvalidTestCase[] = [
       '  - cached-factory@0.1.0',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'unexpectedBlankLine', data: { key: 'trustPolicyExclude' } }],
+    errors: [
+      {
+        messageId: 'unexpectedBlankLine',
+        data: { key: 'trustPolicyExclude' },
+      },
+    ],
     output: [
       'trustPolicy: no-downgrade',
       'trustPolicyExclude:',
@@ -311,7 +352,12 @@ const invalids: InvalidTestCase[] = [
       '    vue: ^3.0.0',
       '',
     ].join('\n'),
-    errors: [{ messageId: 'missingBlankLine', data: { key: 'catalogs' } }],
+    errors: [
+      {
+        messageId: 'missingBlankLine',
+        data: { key: 'catalogs' },
+      },
+    ],
     output: [
       'catalog:',
       '  vitest: ^3.0.0',

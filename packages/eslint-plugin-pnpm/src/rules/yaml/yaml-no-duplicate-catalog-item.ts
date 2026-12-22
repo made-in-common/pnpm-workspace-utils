@@ -82,7 +82,11 @@ export default createEslintRule<Options, MessageIds>({
             : existing.version === version // Only identical versions are errors
 
           if (isDuplicate) {
-            const node = doc.getIn(catalog === 'default' ? (json.catalog ? ['catalog', key] : ['catalogs', catalog, key]) : ['catalogs', catalog, key], true)! as YAMLScalar
+            const node = doc.getIn(catalog === 'default'
+              ? (json.catalog
+                  ? ['catalog', key]
+                  : ['catalogs', catalog, key])
+              : ['catalogs', catalog, key], true)! as YAMLScalar
             const start = context.sourceCode.getLocFromIndex(node.range![0])
             const end = context.sourceCode.getLocFromIndex(node.range![1])
             context.report({
@@ -101,7 +105,10 @@ export default createEslintRule<Options, MessageIds>({
           }
         }
         else {
-          exists.set(key, { catalog, version: String(version) })
+          exists.set(key, {
+            catalog,
+            version: String(version),
+          })
         }
       }
     }

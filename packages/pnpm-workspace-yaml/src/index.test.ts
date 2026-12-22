@@ -221,7 +221,13 @@ describe('setPackageNoConflicts', () => {
     `)
 
     expect(pw.getPackageCatalogs('react'))
-      .toEqual(['react18', 'react19', 'conflicts_react18_h18_3_0', 'conflicts_react19_h19_1_0', 'default'])
+      .toEqual([
+        'react18',
+        'react19',
+        'conflicts_react18_h18_3_0',
+        'conflicts_react19_h19_1_0',
+        'default',
+      ])
   })
 
   it('should set package in default catalog', () => {

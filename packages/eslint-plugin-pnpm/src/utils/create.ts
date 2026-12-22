@@ -83,7 +83,9 @@ function createRule<
 }
 
 export const createEslintRule = RuleCreator(
-  ruleName => `${blobUrl}${ruleName.startsWith('json-') ? `json/${ruleName}` : `yaml/${ruleName}`}.test.ts`,
+  ruleName => `${blobUrl}${ruleName.startsWith('json-')
+    ? `json/${ruleName}`
+    : `yaml/${ruleName}`}.test.ts`,
 ) as any as <TOptions extends readonly unknown[], TMessageIds extends string>({ name, meta, ...rule }: Readonly<RuleWithMetaAndName<TOptions, TMessageIds>>) => RuleModule<TOptions>
 
 const warned = new Set<string>()

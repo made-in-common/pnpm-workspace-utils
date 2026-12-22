@@ -39,7 +39,9 @@ const invalids: InvalidTestCase[] = [
     code: yaml.stringify({
       catalog: { vue: '^3.0.0' },
     }),
-    errors: [{ messageId: 'unexpectedAnonymousCatalog' }],
+    errors: [
+      { messageId: 'unexpectedAnonymousCatalog' },
+    ],
   },
   // Alongside named catalogs - one report, not one per entry
   {
@@ -53,7 +55,9 @@ const invalids: InvalidTestCase[] = [
         prod: { react: '^19.0.0' },
       },
     }),
-    errors: [{ messageId: 'unexpectedAnonymousCatalog' }],
+    errors: [
+      { messageId: 'unexpectedAnonymousCatalog' },
+    ],
   },
   // Empty default catalog is still the wrong syntax
   {
@@ -61,7 +65,9 @@ const invalids: InvalidTestCase[] = [
     code: yaml.stringify({
       catalog: {},
     }),
-    errors: [{ messageId: 'unexpectedAnonymousCatalog' }],
+    errors: [
+      { messageId: 'unexpectedAnonymousCatalog' },
+    ],
   },
 ]
 
