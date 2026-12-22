@@ -1,5 +1,5 @@
 import type { YAMLMap, Scalar as YAMLScalar } from 'yaml'
-import { isDeepEqual } from '@antfu/utils'
+import { isDeepEqual, toArray } from '@antfu/utils'
 import { basename, normalize } from 'pathe'
 import yaml from 'yaml'
 import { createEslintRule } from '../../utils/create'
@@ -11,7 +11,7 @@ export type Options = [
   {
     autofix?: boolean
     settings?: Record<string, any>
-    requiredFields?: string[]
+    requiredFields?: Record<string, any> | (string | Record<string, any>)[]
     forbiddenFields?: string[]
   },
 ]
@@ -39,11 +39,21 @@ export default createEslintRule<Options, MessageIds>({
             type: 'object',
           },
           requiredFields: {
-            description: 'Required settings fields to enforce, regardless of their values. Not-autofixable.',
-            type: 'array',
-            items: {
-              type: 'string',
-            },
+            description: 'Required settings fields to enforce, regardless of their values. Pass an object (or objects in the array) with default values to make missing fields autofixable.',
+            oneOf: [
+              {
+                type: 'object',
+              },
+              {
+                type: 'array',
+                items: {
+                  oneOf: [
+                    { type: 'string' },
+                    { type: 'object' },
+                  ],
+                },
+              },
+            ],
           },
           forbiddenFields: {
             description: 'Forbidden settings fields to enforce, regardless of their values. Not-autofixable.',
@@ -78,7 +88,21 @@ export default createEslintRule<Options, MessageIds>({
       forbiddenFields = [],
     } = options || {}
 
-    if (Object.keys(settings).length === 0 && requiredFields.length === 0 && forbiddenFields.length === 0)
+    const requiredFieldsMap = new Map<string, any>()
+    for (const entry of toArray(requiredFields)) {
+      if (typeof entry === 'string') {
+        if (!requiredFieldsMap.has(entry))
+          requiredFieldsMap.set(entry, undefined)
+      }
+      else if (entry && typeof entry === 'object') {
+        for (const [key, value] of Object.entries(entry)) {
+          if (value !== undefined || !requiredFieldsMap.has(key))
+            requiredFieldsMap.set(key, value)
+        }
+      }
+    }
+
+    if (Object.keys(settings).length === 0 && requiredFieldsMap.size === 0 && forbiddenFields.length === 0)
       throw new Error('Either `settings` or `requiredFields` or `forbiddenFields` must be provided, this rule is not functional currently.')
 
     if (basename(context.filename) !== 'pnpm-workspace.yaml')
@@ -96,9 +120,13 @@ export default createEslintRule<Options, MessageIds>({
     const doc = workspace.getDocument()
 
     const missingFields: string[] = []
-    for (const key of requiredFields) {
+    const missingFixableFields: Record<string, any> = {}
+    for (const [key, defaultValue] of requiredFieldsMap) {
       if (!Object.hasOwn(parsed, key)) {
-        missingFields.push(key)
+        if (defaultValue !== undefined)
+          missingFixableFields[key] = defaultValue
+        else
+          missingFields.push(key)
       }
     }
     if (missingFields.length > 0) {
@@ -111,6 +139,31 @@ export default createEslintRule<Options, MessageIds>({
         data: {
           keys: missingFields.map(i => JSON.stringify(i)).join(', '),
         },
+      })
+    }
+    const missingFixableKeys = Object.keys(missingFixableFields)
+    if (missingFixableKeys.length > 0) {
+      context.report({
+        loc: {
+          start: context.sourceCode.getLocFromIndex(0),
+          end: context.sourceCode.getLocFromIndex(0),
+        },
+        messageId: 'requiredFieldsMissing',
+        data: {
+          keys: missingFixableKeys.map(i => JSON.stringify(i)).join(', '),
+        },
+        fix: autofix
+          ? (fixer) => {
+              const text = context.sourceCode.text
+              const serialized = yaml.stringify(missingFixableFields, { collectionStyle: 'block' })
+              if (text.trim().length === 0)
+                return fixer.replaceTextRange([0, text.length], serialized)
+              const replacer = text.startsWith('\n') || text.startsWith('\r\n')
+                ? serialized
+                : `${serialized}\n`
+              return fixer.insertTextBeforeRange([0, 0], replacer)
+            }
+          : undefined,
       })
     }
 
