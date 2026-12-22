@@ -1,8 +1,6 @@
 import type { Scalar as YAMLScalar } from 'yaml'
-import { basename, normalize } from 'pathe'
-import { getCatalogEntries, isGroupedCatalog } from 'pnpm-workspace-yaml'
 import { createEslintRule } from '../../utils/create'
-import { getPnpmWorkspace } from '../../utils/workspace'
+import { getWorkspaceOwnedCatalogs, getWorkspaceYamlTarget } from '../../utils/workspace'
 
 export const RULE_NAME = 'yaml-no-duplicate-catalog-item'
 export type MessageIds = 'duplicateCatalogItem'
@@ -45,53 +43,22 @@ export default createEslintRule<Options, MessageIds>({
   },
   defaultOptions: [{}],
   create(context, [options = {}]) {
-    if (basename(context.filename) !== 'pnpm-workspace.yaml')
+    const target = getWorkspaceYamlTarget(context)
+    if (!target)
       return {}
 
-    const workspace = getPnpmWorkspace(context)
-    if (!workspace || normalize(workspace.filepath) !== normalize(context.filename))
-      return {}
-
+    const { workspace, file } = target
     if (workspace.hasChanged() || workspace.hasQueue())
       return {}
 
     const { allow = [], checkDuplicates = 'name-only' } = options
 
-    workspace.setContent(context.sourceCode.text)
-    const json = workspace.toJSON() || {}
+    file.setContent(context.sourceCode.text)
     const exists = new Map<string, { catalog: string, version: string }>()
+    const catalogs = getWorkspaceOwnedCatalogs(workspace, file)
+    const doc = file.getDocument()
 
-    const catalogs: Array<{
-      name: string
-      entries: Record<string, string> | undefined
-      pathPrefix: string[]
-    }> = []
-
-    if (json.catalogs) {
-      for (const [name, catalog] of Object.entries(json.catalogs)) {
-        if (name === 'default' && json.catalog !== undefined)
-          continue
-        catalogs.push({
-          name,
-          entries: getCatalogEntries(catalog),
-          pathPrefix: isGroupedCatalog(catalog)
-            ? ['catalogs', name, 'entries']
-            : ['catalogs', name],
-        })
-      }
-    }
-    if (json.catalog !== undefined) {
-      catalogs.push({
-        name: 'default',
-        entries: getCatalogEntries(json.catalog),
-        pathPrefix: isGroupedCatalog(json.catalog)
-          ? ['catalog', 'entries']
-          : ['catalog'],
-      })
-    }
-
-    const doc = workspace.getDocument()
-    for (const { name: catalog, entries, pathPrefix } of catalogs) {
+    for (const { name: catalog, entries, pathPrefix, owner } of catalogs) {
       if (!entries)
         continue
 
@@ -106,7 +73,7 @@ export default createEslintRule<Options, MessageIds>({
             ? true // Any duplicate package name is an error
             : existing.version === version // Only identical versions are errors
 
-          if (isDuplicate) {
+          if (isDuplicate && owner.filepath === file.filepath) {
             const node = doc.getIn([...pathPrefix, key], true)! as YAMLScalar
             const start = context.sourceCode.getLocFromIndex(node.range![0])
             const end = context.sourceCode.getLocFromIndex(node.range![1])

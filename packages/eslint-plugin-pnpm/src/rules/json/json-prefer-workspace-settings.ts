@@ -53,29 +53,36 @@ export default createEslintRule<Options, MessageIds>({
     if (!workspace || !isWorkspacePackageJson(context.filename, workspace))
       return {}
 
+    let flatValuePairs: [paths: string[], value: any][] | undefined
+    let canFix = autofix
+    if (autofix) {
+      const json = JSON.parse(context.sourceCode.text)
+      const pnpmSettings = json.pnpm
+
+      const pairs: [paths: string[], value: any][] = []
+      function traverse(value: any, paths: string[]): void {
+        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+          for (const key in value) {
+            traverse(value[key], [...paths, key])
+          }
+        }
+        else {
+          pairs.push([paths, value])
+        }
+      }
+      traverse(pnpmSettings, [])
+      flatValuePairs = pairs
+      if (pairs.some(([paths]) => workspace.getSettingOwner?.(paths)?.readonly))
+        canFix = false
+    }
+
     context.report({
       node: pnpmNode as any,
       messageId: 'unexpectedPnpmSettings',
-      fix: autofix
+      fix: canFix && flatValuePairs
         ? (fixer) => {
-            const json = JSON.parse(context.sourceCode.text)
-            const pnpmSettings = json.pnpm
-
-            const flatValueParis: [paths: string[], value: any][] = []
-            function traverse(value: any, paths: string[]): void {
-              if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-                for (const key in value) {
-                  traverse(value[key], [...paths, key])
-                }
-              }
-              else {
-                flatValueParis.push([paths, value])
-              }
-            }
-            traverse(pnpmSettings, [])
-
             workspace.queueChange(() => {
-              for (const [paths, value] of flatValueParis) {
+              for (const [paths, value] of flatValuePairs!) {
                 workspace.setPath(paths, value)
               }
             })

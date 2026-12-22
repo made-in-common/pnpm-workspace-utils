@@ -58,6 +58,25 @@ export default defineConfig(
 )
 ```
 
+### Linting Split Workspace Files (pnpm 12.15+ `include`)
+
+When `pnpm-workspace.yaml` delegates settings to local YAML files via [`include`](https://pnpm.io/config-includes), `json-` rules automatically read from and autofix into the owning included files. To also lint those split YAML files with `yaml-` rules, include them in `files`:
+
+```js
+// eslint.config.mjs
+import { configs } from 'eslint-plugin-pnpm'
+
+export default [
+  ...configs.json,
+  ...configs.yaml.map(config => ({
+    ...config,
+    files: ['pnpm-workspace.yaml', 'pnpm-catalogs.yaml', 'config/*.yaml'],
+  })),
+]
+```
+
+Unrelated YAML files matched by `files` are ignored unless they are referenced by `pnpm-workspace.yaml`'s `include` map.
+
 ### Manual Configuration
 
 ```js

@@ -1,10 +1,9 @@
-import type { YAMLMap, Pair as YAMLPair } from 'yaml'
+import type { Pair as YAMLPair } from 'yaml'
 import { existsSync, readFileSync } from 'node:fs'
-import { basename, normalize } from 'pathe'
-import { getOverridesRules, isGroupedCatalog } from 'pnpm-workspace-yaml'
+import { getOverridesRules } from 'pnpm-workspace-yaml'
 import { isMap } from 'yaml'
 import { createEslintRule } from '../../utils/create'
-import { getPnpmWorkspace, getWorkspacePackageJsonPaths } from '../../utils/workspace'
+import { getWorkspaceOwnedCatalogs, getWorkspacePackageJsonPaths, getWorkspaceYamlTarget } from '../../utils/workspace'
 
 export const RULE_NAME = 'yaml-no-unused-catalog-item'
 export type MessageIds = 'unusedCatalogItem'
@@ -27,49 +26,32 @@ export default createEslintRule<Options, MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    if (basename(context.filename) !== 'pnpm-workspace.yaml')
+    const target = getWorkspaceYamlTarget(context)
+    if (!target)
       return {}
 
-    const workspace = getPnpmWorkspace(context)
-    if (!workspace || normalize(workspace.filepath) !== normalize(context.filename))
-      return {}
-
+    const { workspace, file } = target
     if (workspace.hasChanged() || workspace.hasQueue())
       return {}
 
-    workspace.setContent(context.sourceCode.text)
-    const parsed = workspace.toJSON() || {}
+    file.setContent(context.sourceCode.text)
 
     const entries: Map<string, YAMLPair<any, any>> = new Map()
+    const doc = file.getDocument()
+    const ownedCatalogs = getWorkspaceOwnedCatalogs(workspace, file)
+      .filter(catalog => catalog.owner.filepath === file.filepath)
 
-    const doc = workspace.getDocument()
-    const catalogs: Record<string, YAMLMap> = {}
-
-    const defaultCatalogNode = isGroupedCatalog(parsed.catalog)
-      ? doc.getIn(['catalog', 'entries'])
-      : doc.getIn(['catalog'])
-    if (isMap(defaultCatalogNode))
-      catalogs.default = defaultCatalogNode
-
-    const namedCatalogsNode = doc.getIn(['catalogs'])
-    if (isMap(namedCatalogsNode)) {
-      for (const item of namedCatalogsNode.items) {
-        const name = String(item.key)
-        const map = isGroupedCatalog(parsed.catalogs?.[name])
-          ? doc.getIn(['catalogs', name, 'entries'])
-          : item.value
-        if (isMap(map))
-          catalogs[name] = map
-      }
-    }
-
-    for (const [catalog, map] of Object.entries(catalogs)) {
+    for (const catalog of ownedCatalogs) {
+      const map = doc.getIn(catalog.pathPrefix)
+      if (!isMap(map))
+        continue
       for (const item of map.items) {
-        entries.set(`${String(item.key)}:${catalog}`, item)
+        entries.set(`${String(item.key)}:${catalog.name}`, item)
       }
     }
 
-    // Referenced by `overrides` in `pnpm-workspace.yaml`
+    // Referenced by `overrides` in the workspace (root or included file)
+    const parsed = workspace.toJSON() || {}
     for (const [packageName, specifier] of Object.entries(getOverridesRules(parsed.overrides) || {})) {
       if (typeof specifier === 'string' && specifier.startsWith('catalog:')) {
         const catalog = specifier.slice(8) || 'default'

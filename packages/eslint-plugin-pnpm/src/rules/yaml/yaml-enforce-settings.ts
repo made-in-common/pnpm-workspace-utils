@@ -1,9 +1,8 @@
 import type { YAMLMap, Scalar as YAMLScalar } from 'yaml'
 import { isDeepEqual, toArray } from '@antfu/utils'
-import { basename, normalize } from 'pathe'
 import yaml, { isMap, isScalar } from 'yaml'
 import { createEslintRule } from '../../utils/create'
-import { getPnpmWorkspace } from '../../utils/workspace'
+import { getWorkspaceYamlTarget } from '../../utils/workspace'
 
 export const RULE_NAME = 'yaml-enforce-settings'
 export type MessageIds = 'requiredFieldsMissing' | 'settingMismatch' | 'settingMissing' | 'forbiddenFieldFound'
@@ -105,25 +104,39 @@ export default createEslintRule<Options, MessageIds>({
     if (Object.keys(settings).length === 0 && requiredFieldsMap.size === 0 && forbiddenFields.length === 0)
       throw new Error('Either `settings` or `requiredFields` or `forbiddenFields` must be provided, this rule is not functional currently.')
 
-    if (basename(context.filename) !== 'pnpm-workspace.yaml')
+    const target = getWorkspaceYamlTarget(context)
+    if (!target)
       return {}
 
-    const workspace = getPnpmWorkspace(context)
-    if (!workspace || normalize(workspace.filepath) !== normalize(context.filename))
-      return {}
-
+    const { workspace, file } = target
     if (workspace.hasChanged() || workspace.hasQueue())
       return {}
 
-    workspace.setContent(context.sourceCode.text)
-    const parsed: any = workspace.toJSON() || {}
-    const doc = workspace.getDocument()
+    file.setContent(context.sourceCode.text)
+    const parsed: any = file.toJSON() || {}
+    const doc = file.getDocument()
+
+    function resolveFieldTarget(key: string): {
+      check: boolean
+      local: boolean
+      data: Record<string, any>
+    } {
+      const owner = workspace.getSettingOwner?.([key]) ?? file
+      if (owner.filepath === file.filepath)
+        return { check: true, local: true, data: parsed }
+      if (owner.readonly && file.isRoot)
+        return { check: true, local: false, data: (owner.toJSON() || {}) as Record<string, any> }
+      return { check: false, local: false, data: {} }
+    }
 
     const missingFields: string[] = []
     const missingFixableFields = new Map<string, any>()
     for (const [key, defaultValue] of requiredFieldsMap) {
-      if (!Object.hasOwn(parsed, key)) {
-        if (defaultValue !== undefined)
+      const fieldTarget = resolveFieldTarget(key)
+      if (!fieldTarget.check)
+        continue
+      if (!Object.hasOwn(fieldTarget.data, key)) {
+        if (defaultValue !== undefined && fieldTarget.local)
           missingFixableFields.set(key, defaultValue)
         else
           missingFields.push(key)
@@ -183,6 +196,22 @@ export default createEslintRule<Options, MessageIds>({
     }
 
     for (const key of forbiddenFields) {
+      const fieldTarget = resolveFieldTarget(key)
+      if (!fieldTarget.check)
+        continue
+      if (!fieldTarget.local) {
+        if (!Object.hasOwn(fieldTarget.data, key))
+          continue
+        context.report({
+          loc: {
+            start: context.sourceCode.getLocFromIndex(0),
+            end: context.sourceCode.getLocFromIndex(0),
+          },
+          messageId: 'forbiddenFieldFound',
+          data: { key },
+        })
+        continue
+      }
       const node = doc.getIn([key], true) as YAMLScalar | YAMLMap | undefined
       if (!node)
         continue
@@ -197,15 +226,31 @@ export default createEslintRule<Options, MessageIds>({
     }
 
     for (const [key, value] of Object.entries(settings)) {
-      if (isDeepEqual(parsed[key], value))
+      const fieldTarget = resolveFieldTarget(key)
+      if (!fieldTarget.check)
+        continue
+      if (isDeepEqual(fieldTarget.data[key], value))
         continue
 
-      const node = doc.getIn([key], true) as YAMLScalar | YAMLMap | undefined
-      const actualValue = parsed[key]
+      const actualValue = fieldTarget.data[key]
       const expectedStr = JSON.stringify(value)
       const actualStr = actualValue !== undefined
         ? JSON.stringify(actualValue)
         : 'undefined'
+
+      if (!fieldTarget.local) {
+        context.report({
+          loc: {
+            start: context.sourceCode.getLocFromIndex(0),
+            end: context.sourceCode.getLocFromIndex(0),
+          },
+          messageId: 'settingMismatch',
+          data: { key, expected: expectedStr, actual: actualStr },
+        })
+        continue
+      }
+
+      const node = doc.getIn([key], true) as YAMLScalar | YAMLMap | undefined
 
       if (!node) {
         if (parsed[key] != null) {

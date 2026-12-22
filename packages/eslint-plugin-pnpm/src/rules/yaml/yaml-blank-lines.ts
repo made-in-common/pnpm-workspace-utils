@@ -1,6 +1,7 @@
 import type { AST } from 'yaml-eslint-parser'
 import { basename } from 'pathe'
 import { createEslintRule } from '../../utils/create'
+import { getWorkspaceYamlTarget } from '../../utils/workspace'
 
 export const RULE_NAME = 'yaml-blank-lines'
 export type MessageIds = 'missingBlankLine' | 'unexpectedBlankLine' | 'extraBlankLines'
@@ -59,7 +60,7 @@ export default createEslintRule<Options, MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    if (basename(context.filename) !== 'pnpm-workspace.yaml')
+    if (basename(context.filename) !== 'pnpm-workspace.yaml' && !getWorkspaceYamlTarget(context))
       return {}
 
     const { sourceCode } = context

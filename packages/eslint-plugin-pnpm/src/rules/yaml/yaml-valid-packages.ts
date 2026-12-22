@@ -1,9 +1,9 @@
 import type { RuleContext } from '@typescript-eslint/utils/ts-eslint'
 import type { Scalar as YAMLScalar, YAMLSeq } from 'yaml'
-import { basename, dirname, join, normalize, resolve } from 'pathe'
+import { dirname, join, resolve } from 'pathe'
 import { globSync } from 'tinyglobby'
 import { createEslintRule } from '../../utils/create'
-import { getPnpmWorkspace } from '../../utils/workspace'
+import { getWorkspaceYamlTarget } from '../../utils/workspace'
 
 export const RULE_NAME = 'yaml-valid-packages'
 export type MessageIds = 'noMatch' | 'invalidType'
@@ -39,23 +39,26 @@ export default createEslintRule<Options, MessageIds>({
   },
   defaultOptions: [],
   create(context) {
-    if (basename(context.filename) !== 'pnpm-workspace.yaml')
+    const target = getWorkspaceYamlTarget(context)
+    if (!target)
       return {}
 
-    const workspace = getPnpmWorkspace(context)
-    if (!workspace || normalize(workspace.filepath) !== normalize(context.filename))
-      return {}
-
+    const { workspace, file } = target
     if (workspace.hasChanged() || workspace.hasQueue())
       return {}
 
-    workspace.setContent(context.sourceCode.text)
-    const parsed = workspace.toJSON() || {}
+    file.setContent(context.sourceCode.text)
+
+    const packagesOwner = workspace.getSettingOwner?.(['packages'])
+    if (packagesOwner && packagesOwner.filepath !== file.filepath)
+      return {}
+
+    const parsed = file.toJSON() || {}
 
     if (!parsed.packages || !Array.isArray(parsed.packages))
       return {}
 
-    const doc = workspace.getDocument()
+    const doc = file.getDocument()
     const packagesNode = doc.getIn(['packages']) as YAMLSeq | undefined
 
     if (!packagesNode)
