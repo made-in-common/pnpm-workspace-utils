@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { ESLint } from 'eslint'
 import * as jsoncParser from 'jsonc-eslint-parser'
+import { getCatalogEntries } from 'pnpm-workspace-yaml'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import plugin from '../../index'
 import { readPnpmWorkspace } from '../../utils/_read'
@@ -187,7 +188,7 @@ describe('json catalog autofix with real workspace queue', () => {
     })
 
     expect(workspace.getPackageCatalogs('vue')).toEqual(['default'])
-    expect(workspace.toJSON().catalog?.vue).toBe('^3.5.25')
+    expect(getCatalogEntries(workspace.toJSON().catalog)?.vue).toBe('^3.5.25')
 
     // A later `'pre'` change must not overwrite an existing `'post'` value,
     // while still applying non-conflicting `'pre'` entries synchronously.
