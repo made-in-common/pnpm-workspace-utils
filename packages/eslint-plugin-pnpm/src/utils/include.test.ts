@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { ESLint } from 'eslint'
 import * as jsoncParser from 'jsonc-eslint-parser'
+import { resolve } from 'pathe'
 import { getCatalogEntries, getOverridesRules } from 'pnpm-workspace-yaml'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as yamlParser from 'yaml-eslint-parser'
@@ -180,10 +181,10 @@ describe('pnpm 12.15 include support', () => {
       expect(isWorkspacePackageJson(path.join(dir, 'other/pkg/package.json'), workspace)).toBe(false)
 
       const pkgPaths = getWorkspacePackageJsonPaths(workspace)
-      expect(pkgPaths.has(path.join(dir, 'package.json'))).toBe(true)
-      expect(pkgPaths.has(path.join(dir, 'packages/app/package.json'))).toBe(true)
-      expect(pkgPaths.has(path.join(dir, 'packages/excluded/package.json'))).toBe(false)
-      expect(pkgPaths.has(path.join(dir, 'other/pkg/package.json'))).toBe(false)
+      expect(pkgPaths.has(resolve(dir, 'package.json'))).toBe(true)
+      expect(pkgPaths.has(resolve(dir, 'packages/app/package.json'))).toBe(true)
+      expect(pkgPaths.has(resolve(dir, 'packages/excluded/package.json'))).toBe(false)
+      expect(pkgPaths.has(resolve(dir, 'other/pkg/package.json'))).toBe(false)
     })
 
     it('supports wildcard * owning catalogs it defines while new catalogs go to root', () => {
