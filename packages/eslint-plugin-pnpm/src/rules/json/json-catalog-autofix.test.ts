@@ -52,7 +52,9 @@ describe('json catalog autofix with real workspace queue', () => {
   }
 
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+    })
   })
 
   afterEach(() => {
