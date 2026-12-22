@@ -60,6 +60,45 @@ const valids: ValidTestCase[] = [
       { checkDuplicates: 'exact-version' },
     ],
   },
+  // Grouped catalog settings (mode/unused) are not treated as package names
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: [
+        'packages/*',
+      ],
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+        entries: {
+          typescript: '6.0.3',
+        },
+      },
+      catalogs: {
+        prod: {
+          mode: '^1.0.0',
+        },
+      },
+    }),
+  },
+  // Settings-only grouped catalog alongside named catalogs
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: [
+        'packages/*',
+      ],
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+      },
+      catalogs: {
+        prod: {
+          react: '^19.0.0',
+        },
+      },
+    }),
+  },
 ]
 
 const invalids: InvalidTestCase[] = [
@@ -157,6 +196,71 @@ const invalids: InvalidTestCase[] = [
           version: '^4.17.21',
           currentCatalog: 'patch',
           existingCatalog: 'minor',
+        },
+      },
+    ],
+  },
+  // Duplicate between named catalog and grouped default catalog (reports at catalog.entries.<key>)
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: [
+        'packages/*',
+      ],
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+        entries: {
+          lodash: '^4.17.21',
+        },
+      },
+      catalogs: {
+        prod: {
+          lodash: '^4.17.21',
+        },
+      },
+    }),
+    errors: [
+      {
+        messageId: 'duplicateCatalogItem',
+        line: 7,
+        data: {
+          name: 'lodash',
+          version: '^4.17.21',
+          currentCatalog: 'default',
+          existingCatalog: 'prod',
+        },
+      },
+    ],
+  },
+  // Duplicate in grouped named catalog
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: [
+        'packages/*',
+      ],
+      catalogs: {
+        prod: {
+          lodash: '^4.17.21',
+        },
+        legacy: {
+          unused: 'prune',
+          entries: {
+            lodash: '^4.17.21',
+          },
+        },
+      },
+    }),
+    errors: [
+      {
+        messageId: 'duplicateCatalogItem',
+        line: 9,
+        data: {
+          name: 'lodash',
+          version: '^4.17.21',
+          currentCatalog: 'legacy',
+          existingCatalog: 'prod',
         },
       },
     ],

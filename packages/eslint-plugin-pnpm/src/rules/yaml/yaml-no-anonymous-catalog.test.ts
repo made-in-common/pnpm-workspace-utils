@@ -30,6 +30,38 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
     }),
   },
+  // Settings-only grouped catalog without entries
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+      },
+      catalogs: {
+        prod: { vue: '^3.0.0' },
+      },
+    }),
+  },
+  // Settings-only grouped catalog with empty entries map
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      catalog: {
+        mode: 'prefer',
+        defaultSaveTarget: 'prod',
+        entries: {},
+      },
+      catalogs: {
+        prod: { vue: '^3.0.0' },
+      },
+    }),
+  },
+  // Settings-only grouped catalog with null entries
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: `catalog:\n  unused: prune\n  entries:\n`,
+  },
 ]
 
 const invalids: InvalidTestCase[] = [
@@ -67,6 +99,57 @@ const invalids: InvalidTestCase[] = [
     }),
     errors: [
       { messageId: 'unexpectedAnonymousCatalog' },
+    ],
+  },
+  // Grouped catalog with settings and non-empty entries (reported on `entries`)
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+        entries: {
+          vue: '^3.0.0',
+        },
+      },
+    }),
+    errors: [
+      {
+        messageId: 'unexpectedAnonymousCatalog',
+        line: 4,
+      },
+    ],
+  },
+  // Grouped catalog without settings and with entries
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      catalog: {
+        entries: {
+          vue: '^3.0.0',
+        },
+      },
+    }),
+    errors: [
+      {
+        messageId: 'unexpectedAnonymousCatalog',
+        line: 1,
+      },
+    ],
+  },
+  // Grouped catalog with only empty entries and no settings
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      catalog: {
+        entries: {},
+      },
+    }),
+    errors: [
+      {
+        messageId: 'unexpectedAnonymousCatalog',
+        line: 1,
+      },
     ],
   },
 ]

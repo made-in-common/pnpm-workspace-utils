@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { parsePnpmWorkspaceYaml } from '.'
+import {
+  getCatalogEntries,
+  getOverridesRules,
+  isGroupedCatalog,
+  isGroupedOverrides,
+  parsePnpmWorkspaceYaml,
+} from '.'
 
 it('should update the catalog package', () => {
   const input = `
@@ -413,6 +419,327 @@ catalogs:
           test: 1.0.0
         conflicts_simple_2_0_0:
           test: 2.0.0
+      "
+    `)
+  })
+})
+
+describe('grouped catalog and overrides form', () => {
+  it('distinguishes grouped vs flat catalog', () => {
+    expect(isGroupedCatalog({
+      mode: 'strict',
+      unused: 'prune',
+      entries: { typescript: '6.0.3' },
+    })).toBe(true)
+    expect(isGroupedCatalog({ entries: {} })).toBe(true)
+    expect(isGroupedCatalog({ entries: null })).toBe(true)
+    expect(isGroupedCatalog({ mode: 'strict' })).toBe(true)
+    expect(isGroupedCatalog({ unused: 'prune' })).toBe(true)
+    expect(isGroupedCatalog({ mode: 'prefer', unused: 'ignore', defaultSaveTarget: 'prod' })).toBe(true)
+
+    expect(isGroupedCatalog({})).toBe(false)
+    expect(isGroupedCatalog(null)).toBe(false)
+    expect(isGroupedCatalog(undefined)).toBe(false)
+    expect(isGroupedCatalog({ react: '^18.2.0' })).toBe(false)
+    expect(isGroupedCatalog({ entries: '^1.0.0' })).toBe(false)
+    expect(isGroupedCatalog({ mode: '^1.0.0' })).toBe(false)
+    expect(isGroupedCatalog({ unused: '^2.0.0' })).toBe(false)
+  })
+
+  it('distinguishes grouped vs flat overrides', () => {
+    expect(isGroupedOverrides({
+      unused: 'ignore',
+      rules: { foo: 'catalog:prod' },
+    })).toBe(true)
+    expect(isGroupedOverrides({ rules: {} })).toBe(true)
+    expect(isGroupedOverrides({ rules: null })).toBe(true)
+    expect(isGroupedOverrides({ unused: 'warn' })).toBe(true)
+
+    expect(isGroupedOverrides({})).toBe(false)
+    expect(isGroupedOverrides(null)).toBe(false)
+    expect(isGroupedOverrides({ foo: 'catalog:prod' })).toBe(false)
+    expect(isGroupedOverrides({ rules: '^1.0.0' })).toBe(false)
+    expect(isGroupedOverrides({ unused: '^1.0.0' })).toBe(false)
+  })
+
+  it('extracts entries and rules from flat and grouped forms', () => {
+    expect(getCatalogEntries({ react: '^18.2.0' })).toEqual({ react: '^18.2.0' })
+    expect(getCatalogEntries({
+      mode: 'strict',
+      entries: { typescript: '6.0.3' },
+    })).toEqual({ typescript: '6.0.3' })
+    expect(getCatalogEntries({ mode: 'strict' })).toBeUndefined()
+    expect(getCatalogEntries({ entries: '^1.0.0' })).toEqual({ entries: '^1.0.0' })
+
+    expect(getOverridesRules({ foo: '^1.0.0' })).toEqual({ foo: '^1.0.0' })
+    expect(getOverridesRules({
+      unused: 'ignore',
+      rules: { foo: 'catalog:' },
+    })).toEqual({ foo: 'catalog:' })
+    expect(getOverridesRules({ unused: 'ignore' })).toBeUndefined()
+    expect(getOverridesRules({ rules: '^1.0.0' })).toEqual({ rules: '^1.0.0' })
+  })
+
+  it('reads and updates grouped default catalog entries', () => {
+    const input = `
+packages:
+  - app
+
+catalog:
+  mode: strict
+  unused: prune
+  entries:
+    typescript: 6.0.3
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+
+    expect(pw.getPackageCatalogs('typescript')).toEqual(['default'])
+    expect(pw.getPackageCatalogs('mode')).toEqual([])
+    expect(pw.getPackageCatalogs('unused')).toEqual([])
+    expect(pw.getPackageCatalogs('entries')).toEqual([])
+
+    expect(pw.hasSpecifierConflicts('default', 'typescript', '6.0.3')).toEqual({
+      conflicts: false,
+      newCatalogName: 'default',
+      existingSpecifier: '6.0.3',
+    })
+    expect(pw.hasSpecifierConflicts('default', 'typescript', '5.9.0')).toEqual({
+      conflicts: true,
+      newCatalogName: 'conflicts_typescript_5_9_0',
+      existingSpecifier: '6.0.3',
+    })
+
+    pw.setPackage('default', 'react', '^19.0.0')
+    pw.setPackage('default', 'mode', '^2.0.0')
+    pw.setPackage('default', 'typescript', '6.0.4')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "packages:
+        - app
+
+      catalog:
+        mode: strict
+        unused: prune
+        entries:
+          mode: ^2.0.0
+          react: ^19.0.0
+          typescript: 6.0.4
+      "
+    `)
+    expect(pw.getPackageCatalogs('mode')).toEqual(['default'])
+  })
+
+  it('creates catalog.entries when setting package on settings-only grouped catalog', () => {
+    const input = `
+catalog:
+  mode: strict
+  unused: prune
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    pw.setPackage('default', 'typescript', '6.0.3')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "catalog:
+        mode: strict
+        unused: prune
+        entries:
+          typescript: 6.0.3
+      "
+    `)
+  })
+
+  it('expands empty flow entries map to block map on insert', () => {
+    const input = `
+catalog:
+  mode: prefer
+  defaultSaveTarget: prod
+  entries: {}
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    pw.setPackage('default', 'typescript', '6.0.3')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "catalog:
+        mode: prefer
+        defaultSaveTarget: prod
+        entries:
+          typescript: 6.0.3
+      "
+    `)
+  })
+
+  it('handles setPackageNoConflicts with grouped catalog', () => {
+    const input = `
+catalog:
+  mode: strict
+  entries:
+    react: ^18.2.0
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    pw.setPackageNoConflicts('default', 'vue', '^3.5.0')
+    pw.setPackageNoConflicts('default', 'react', '^19.0.0')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "catalog:
+        mode: strict
+        entries:
+          react: ^18.2.0
+          vue: ^3.5.0
+      catalogs:
+        conflicts_react_h19_0_0:
+          react: ^19.0.0
+      "
+    `)
+  })
+
+  it('supports grouped named catalogs', () => {
+    const input = `
+catalogs:
+  legacy:
+    unused: prune
+    entries:
+      react: ^17.0.0
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    expect(pw.getPackageCatalogs('react')).toEqual(['legacy'])
+    expect(pw.getPackageCatalogs('unused')).toEqual([])
+
+    pw.setPackage('legacy', 'react-dom', '^17.0.0')
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "catalogs:
+        legacy:
+          unused: prune
+          entries:
+            react: ^17.0.0
+            react-dom: ^17.0.0
+      "
+    `)
+  })
+
+  it('keeps flat form when packages are literally named entries or mode', () => {
+    const input = `
+catalog:
+  entries: ^1.0.0
+  mode: ^2.0.0
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    expect(pw.getPackageCatalogs('entries')).toEqual(['default'])
+    expect(pw.getPackageCatalogs('mode')).toEqual(['default'])
+
+    pw.setPackage('default', 'react', '^19.0.0')
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "catalog:
+        entries: ^1.0.0
+        mode: ^2.0.0
+        react: ^19.0.0
+      "
+    `)
+  })
+})
+
+describe('preserve comments (#13)', () => {
+  it('preserves comments in non-empty catalog', () => {
+    const input = `# workspace header
+packages:
+  - packages/*
+
+# default catalog
+catalog:
+  # react core
+  react: ^18.2.0 # pinned
+  # vue core
+  vue: ^3.0.0
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    pw.setPackage('default', 'svelte', '^5.0.0')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "# workspace header
+      packages:
+        - packages/*
+
+      # default catalog
+      catalog:
+        # react core
+        react: ^18.2.0 # pinned
+        svelte: ^5.0.0
+        # vue core
+        vue: ^3.0.0
+      "
+    `)
+  })
+
+  it('preserves comments on empty catalog section', () => {
+    const input = `packages:
+  - packages/*
+
+# before catalog
+catalog:
+  # inside empty catalog
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    pw.setPackage('default', 'react', '^18.2.0')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "packages:
+        - packages/*
+
+      # before catalog
+      catalog:
+        # inside empty catalog
+        react: ^18.2.0
+      "
+    `)
+  })
+
+  it('preserves comments on empty catalogs and named catalog sections', () => {
+    const input = `catalogs:
+  # before prod
+  prod:
+    # inside prod
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    pw.setPackage('prod', 'react', '^18.2.0')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "catalogs:
+        # before prod
+        prod:
+          # inside prod
+          react: ^18.2.0
+      "
+    `)
+
+    const emptyCatalogs = `catalogs:
+  # todo add named catalogs
+`
+    const pw2 = parsePnpmWorkspaceYaml(emptyCatalogs)
+    pw2.setPackage('prod', 'react', '^18.2.0')
+
+    expect(pw2.toString()).toMatchInlineSnapshot(`
+      "catalogs:
+        # todo add named catalogs
+        prod:
+          react: ^18.2.0
+      "
+    `)
+  })
+
+  it('preserves comments on empty grouped catalog.entries section', () => {
+    const input = `catalog:
+  mode: strict
+  entries:
+    # inside empty entries
+`
+    const pw = parsePnpmWorkspaceYaml(input)
+    pw.setPackage('default', 'typescript', '6.0.3')
+
+    expect(pw.toString()).toMatchInlineSnapshot(`
+      "catalog:
+        mode: strict
+        entries:
+          # inside empty entries
+          typescript: 6.0.3
       "
     `)
   })

@@ -243,6 +243,104 @@ const invalids: InvalidTestCase[] = [
           "
         `)
     },
+    async after() {
+      getMockedWorkspace().setContent('')
+    },
+  },
+  {
+    description: 'Autofixes into grouped catalog.entries and detects conflicts',
+    filename: 'package.json',
+    code: JSON.stringify({
+      dependencies: {
+        react: '^19.0.0',
+        typescript: '6.0.3',
+        vue: '^3.5.0',
+      },
+    }, null, 2),
+    errors: [
+      { messageId: 'expectCatalog' },
+      { messageId: 'expectCatalog' },
+      { messageId: 'expectCatalog' },
+    ],
+    async before() {
+      getMockedWorkspace().setContent(`
+catalog:
+  mode: strict
+  unused: prune
+  entries:
+    react: ^18.2.0
+    typescript: 6.0.3
+`)
+    },
+    async output(value) {
+      expect(value)
+        .toMatchInlineSnapshot(`
+          "{
+            "dependencies": {
+              "react": "catalog:conflicts_react_h19_0_0",
+              "typescript": "catalog:",
+              "vue": "catalog:"
+            }
+          }"
+        `)
+
+      expect(getMockedWorkspace().toString())
+        .toMatchInlineSnapshot(`
+          "catalog:
+            mode: strict
+            unused: prune
+            entries:
+              react: ^18.2.0
+              typescript: 6.0.3
+              vue: ^3.5.0
+          catalogs:
+            conflicts_react_h19_0_0:
+              react: ^19.0.0
+          "
+        `)
+    },
+    async after() {
+      getMockedWorkspace().setContent('')
+    },
+  },
+  {
+    description: 'Preserves comments in empty catalog section on autofix (#13)',
+    filename: 'package.json',
+    code: JSON.stringify({
+      dependencies: {
+        react: '^18.2.0',
+      },
+    }, null, 2),
+    errors: [
+      { messageId: 'expectCatalog' },
+    ],
+    async before() {
+      getMockedWorkspace().setContent(`# workspace comment
+packages:
+  - packages/*
+
+# default catalog
+catalog:
+  # keep this comment
+`)
+    },
+    async output() {
+      expect(getMockedWorkspace().toString())
+        .toMatchInlineSnapshot(`
+          "# workspace comment
+          packages:
+            - packages/*
+
+          # default catalog
+          catalog:
+            # keep this comment
+            react: ^18.2.0
+          "
+        `)
+    },
+    async after() {
+      getMockedWorkspace().setContent('')
+    },
   },
 ]
 
