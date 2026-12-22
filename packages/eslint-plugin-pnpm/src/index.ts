@@ -4,7 +4,7 @@ import * as yamlParser from 'yaml-eslint-parser'
 import { name, version } from '../package.json'
 import { rules } from './rules'
 
-export const plugin: ESLint.Plugin = {
+const pluginBase: ESLint.Plugin = {
   meta: {
     name,
     version,
@@ -23,7 +23,7 @@ const configsJson: Linter.Config[] = [
       parser: jsoncParser,
     },
     plugins: {
-      pnpm: plugin,
+      pnpm: pluginBase,
     },
     rules: {
       'pnpm/json-enforce-catalog': 'error',
@@ -41,7 +41,7 @@ const configsYaml: Linter.Config[] = [
       parser: yamlParser,
     },
     plugins: {
-      pnpm: plugin,
+      pnpm: pluginBase,
     },
     rules: {
       'pnpm/yaml-no-unused-catalog-item': 'error',
@@ -65,5 +65,8 @@ export const configs: {
   yaml: configsYaml,
 } satisfies ESLint.Plugin['configs']
 
-plugin.configs = configs
+export const plugin: Omit<ESLint.Plugin, 'configs'> & {
+  configs: typeof configs
+} = Object.assign(pluginBase, { configs })
+
 export default plugin
