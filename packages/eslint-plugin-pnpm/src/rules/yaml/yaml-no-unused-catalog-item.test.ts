@@ -34,6 +34,49 @@ const valids: ValidTestCase[] = [
       },
     }),
   },
+  // Grouped catalog.entries referenced by grouped overrides.rules
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: null,
+      overrides: {
+        unused: 'ignore',
+        rules: {
+          foo: 'catalog:',
+          bar: 'catalog:prod',
+        },
+      },
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+        entries: {
+          foo: '*',
+        },
+      },
+      catalogs: {
+        prod: {
+          unused: 'prune',
+          entries: {
+            bar: '*',
+          },
+        },
+      },
+    }),
+  },
+  // Settings-only grouped catalog and overrides
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: null,
+      overrides: {
+        unused: 'ignore',
+      },
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+      },
+    }),
+  },
 ]
 
 const invalids: InvalidTestCase[] = [
@@ -98,6 +141,45 @@ const invalids: InvalidTestCase[] = [
       },
     }),
     errors: 1,
+  },
+  // Grouped catalog.entries and grouped overrides.rules: only unused package entry is reported
+  {
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: null,
+      overrides: {
+        unused: 'ignore',
+        rules: {
+          usedPkg: 'catalog:',
+        },
+      },
+      catalog: {
+        mode: 'strict',
+        unused: 'prune',
+        entries: {
+          usedPkg: '*',
+          unusedPkg: '^1.0.0',
+        },
+      },
+      catalogs: {
+        legacy: {
+          unused: 'prune',
+          entries: {
+            unusedLegacy: '^2.0.0',
+          },
+        },
+      },
+    }),
+    errors: [
+      {
+        messageId: 'unusedCatalogItem',
+        data: { catalogItem: 'unusedPkg:default' },
+      },
+      {
+        messageId: 'unusedCatalogItem',
+        data: { catalogItem: 'unusedLegacy:legacy' },
+      },
+    ],
   },
 ]
 

@@ -8,6 +8,27 @@ const valids: ValidTestCase[] = [
     filename: 'package.json',
     code: JSON.stringify({}),
   },
+  {
+    description: 'Supports grouped default catalog (catalog.entries)',
+    filename: 'package.json',
+    code: JSON.stringify({
+      devDependencies: {
+        typescript: 'catalog:',
+      },
+    }, null, 2),
+    async before() {
+      getMockedWorkspace().setContent(`
+catalog:
+  mode: strict
+  unused: prune
+  entries:
+    typescript: 6.0.3
+`)
+    },
+    async after() {
+      getMockedWorkspace().setContent('')
+    },
+  },
 ]
 
 const invalids: InvalidTestCase[] = [
@@ -65,6 +86,94 @@ const invalids: InvalidTestCase[] = [
               bar: ^0.0.0
           "
         `)
+    },
+    async after() {
+      getMockedWorkspace().setContent('')
+    },
+  },
+  {
+    description: 'Autofixes missing entries into grouped catalog.entries and does not treat catalog settings as packages',
+    filename: 'package.json',
+    code: JSON.stringify({
+      dependencies: {
+        mode: 'catalog:',
+        vue: 'catalog:',
+      },
+      devDependencies: {
+        typescript: 'catalog:',
+      },
+    }, null, 2),
+    errors: [
+      { messageId: 'invalidCatalog' },
+      { messageId: 'invalidCatalog' },
+    ],
+    async before() {
+      getMockedWorkspace().setContent(`
+catalog:
+  mode: strict
+  unused: prune
+  entries:
+    typescript: 6.0.3
+`)
+    },
+    output: async (value) => {
+      expect(value).toBe(JSON.stringify({
+        dependencies: {
+          mode: 'catalog:',
+          vue: 'catalog:',
+        },
+        devDependencies: {
+          typescript: 'catalog:',
+        },
+      }, null, 2))
+
+      expect(getMockedWorkspace().toString())
+        .toMatchInlineSnapshot(`
+          "catalog:
+            mode: strict
+            unused: prune
+            entries:
+              mode: ^0.0.0
+              typescript: 6.0.3
+              vue: ^0.0.0
+          "
+        `)
+    },
+    async after() {
+      getMockedWorkspace().setContent('')
+    },
+  },
+  {
+    description: 'Autofixes missing entries into settings-only grouped catalog by creating catalog.entries',
+    filename: 'package.json',
+    code: JSON.stringify({
+      dependencies: {
+        vue: 'catalog:',
+      },
+    }, null, 2),
+    errors: [
+      { messageId: 'invalidCatalog' },
+    ],
+    async before() {
+      getMockedWorkspace().setContent(`
+catalog:
+  mode: strict
+  unused: prune
+`)
+    },
+    output: async () => {
+      expect(getMockedWorkspace().toString())
+        .toMatchInlineSnapshot(`
+          "catalog:
+            mode: strict
+            unused: prune
+            entries:
+              vue: ^0.0.0
+          "
+        `)
+    },
+    async after() {
+      getMockedWorkspace().setContent('')
     },
   },
 ]

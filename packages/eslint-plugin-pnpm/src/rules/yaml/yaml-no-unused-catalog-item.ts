@@ -1,6 +1,8 @@
 import type { YAMLMap, Pair as YAMLPair } from 'yaml'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, normalize } from 'pathe'
+import { getOverridesRules, isGroupedCatalog } from 'pnpm-workspace-yaml'
+import { isMap } from 'yaml'
 import { createEslintRule } from '../../utils/create'
 import { getPnpmWorkspace, getWorkspacePackageJsonPaths } from '../../utils/workspace'
 
@@ -41,24 +43,35 @@ export default createEslintRule<Options, MessageIds>({
     const entries: Map<string, YAMLPair<any, any>> = new Map()
 
     const doc = workspace.getDocument()
-    const catalogs: Record<string, YAMLMap | undefined> = {
-      default: doc.getIn(['catalog']) as YAMLMap | undefined,
+    const catalogs: Record<string, YAMLMap> = {}
+
+    const defaultCatalogNode = isGroupedCatalog(parsed.catalog)
+      ? doc.getIn(['catalog', 'entries'])
+      : doc.getIn(['catalog'])
+    if (isMap(defaultCatalogNode))
+      catalogs.default = defaultCatalogNode
+
+    const namedCatalogsNode = doc.getIn(['catalogs'])
+    if (isMap(namedCatalogsNode)) {
+      for (const item of namedCatalogsNode.items) {
+        const name = String(item.key)
+        const map = isGroupedCatalog(parsed.catalogs?.[name])
+          ? doc.getIn(['catalogs', name, 'entries'])
+          : item.value
+        if (isMap(map))
+          catalogs[name] = map
+      }
     }
-    for (const item of (doc.getIn(['catalogs']) as YAMLMap)?.items || [])
-      catalogs[String(item.key)] = item.value as YAMLMap
 
     for (const [catalog, map] of Object.entries(catalogs)) {
-      if (!map)
-        continue
-
       for (const item of map.items) {
         entries.set(`${String(item.key)}:${catalog}`, item)
       }
     }
 
     // Referenced by `overrides` in `pnpm-workspace.yaml`
-    for (const [packageName, specifier] of Object.entries(parsed.overrides || {})) {
-      if (specifier.startsWith('catalog:')) {
+    for (const [packageName, specifier] of Object.entries(getOverridesRules(parsed.overrides) || {})) {
+      if (typeof specifier === 'string' && specifier.startsWith('catalog:')) {
         const catalog = specifier.slice(8) || 'default'
         entries.delete(`${packageName}:${catalog}`)
       }
@@ -89,7 +102,7 @@ export default createEslintRule<Options, MessageIds>({
           continue
 
         for (const [name, value] of Object.entries(map)) {
-          if (!value.startsWith('catalog:'))
+          if (typeof value !== 'string' || !value.startsWith('catalog:'))
             continue
           const catalog = value.slice(8) || 'default'
           const key = `${name}:${catalog}`
