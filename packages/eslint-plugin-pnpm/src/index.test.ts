@@ -5,7 +5,6 @@ import { defineConfig } from 'eslint/config'
 import * as jsoncParser from 'jsonc-eslint-parser'
 import { parsePnpmWorkspaceYaml } from 'pnpm-workspace-yaml'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import * as yamlParser from 'yaml-eslint-parser'
 import pluginPnpm, { configs, plugin } from './index'
 
 const workspacePath = 'pnpm-workspace.yaml'
@@ -59,9 +58,6 @@ describe('flat config extends support', () => {
       },
       {
         files: ['pnpm-workspace.yaml'],
-        languageOptions: {
-          parser: yamlParser,
-        },
         extends: pluginPnpm.configs.yaml,
       },
     )
@@ -69,7 +65,9 @@ describe('flat config extends support', () => {
     const linter = new ESLintLinter()
 
     const jsonMessages = linter.verify(
-      JSON.stringify({ dependencies: { react: '^18.2.0' } }, null, 2),
+      JSON.stringify({
+        dependencies: { react: '^18.2.0' },
+      }, null, 2),
       flatConfig,
       { filename: 'package.json' },
     )
@@ -104,7 +102,9 @@ describe('flat config extends support', () => {
       extends: ['pnpm/json'],
     })
 
-    const code = JSON.stringify({ dependencies: { react: 'catalog:missing' } }, null, 2)
+    const code = JSON.stringify({
+      dependencies: { react: 'catalog:missing' },
+    }, null, 2)
     const linter = new ESLintLinter()
 
     for (const config of [recommendedConfig, nestedArrayConfig, stringExtendsConfig]) {
