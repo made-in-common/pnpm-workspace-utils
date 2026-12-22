@@ -17,7 +17,11 @@ const valids: ValidTestCase[] = [
         },
       },
     }),
-    options: [{ requiredFields: ['packages', 'catalogs'] }],
+    options: [
+      {
+        requiredFields: ['packages', 'catalogs'],
+      },
+    ],
   },
   // settings settings match
   {
@@ -27,7 +31,13 @@ const valids: ValidTestCase[] = [
       onlyBuiltDependencies: ['esbuild'],
       ignoreWorkspaceRootCheck: false,
     }),
-    options: [{ settings: { onlyBuiltDependencies: ['esbuild'] } }],
+    options: [
+      {
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
+      },
+    ],
   },
   // Both required fields and settings settings match
   {
@@ -40,7 +50,10 @@ const valids: ValidTestCase[] = [
     options: [
       {
         requiredFields: ['packages'],
-        settings: { onlyBuiltDependencies: ['esbuild'], patchedDependencies: {} },
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+          patchedDependencies: {},
+        },
       },
     ],
   },
@@ -51,7 +64,11 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       linkWorkspacePackages: true,
     }),
-    options: [{ settings: { linkWorkspacePackages: true } }],
+    options: [
+      {
+        settings: { linkWorkspacePackages: true },
+      },
+    ],
   },
   // Boolean value match
   {
@@ -60,7 +77,11 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       sharedWorkspaceLockfile: false,
     }),
-    options: [{ settings: { sharedWorkspaceLockfile: false } }],
+    options: [
+      {
+        settings: { sharedWorkspaceLockfile: false },
+      },
+    ],
   },
   // Number value match
   {
@@ -69,7 +90,13 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       hoistPattern: ['*'],
     }),
-    options: [{ settings: { hoistPattern: ['*'] } }],
+    options: [
+      {
+        settings: {
+          hoistPattern: ['*'],
+        },
+      },
+    ],
   },
   // Nested object match
   {
@@ -80,7 +107,13 @@ const valids: ValidTestCase[] = [
         'foo@1.0.0': 'patches/foo@1.0.0.patch',
       },
     }),
-    options: [{ settings: { patchedDependencies: { 'foo@1.0.0': 'patches/foo@1.0.0.patch' } } }],
+    options: [
+      {
+        settings: {
+          patchedDependencies: { 'foo@1.0.0': 'patches/foo@1.0.0.patch' },
+        },
+      },
+    ],
   },
   // Empty array match
   {
@@ -89,7 +122,11 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       onlyBuiltDependencies: [],
     }),
-    options: [{ settings: { onlyBuiltDependencies: [] } }],
+    options: [
+      {
+        settings: { onlyBuiltDependencies: [] },
+      },
+    ],
   },
   // Empty object match
   {
@@ -98,7 +135,11 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       patchedDependencies: {},
     }),
-    options: [{ settings: { patchedDependencies: {} } }],
+    options: [
+      {
+        settings: { patchedDependencies: {} },
+      },
+    ],
   },
   // Complex nested catalogs structure
   {
@@ -115,19 +156,21 @@ const valids: ValidTestCase[] = [
         },
       },
     }),
-    options: [{
-      settings: {
-        catalogs: {
-          prod: {
-            'react': '^18.0.0',
-            'react-dom': '^18.0.0',
-          },
-          dev: {
-            '@types/node': '^20.0.0',
+    options: [
+      {
+        settings: {
+          catalogs: {
+            prod: {
+              'react': '^18.0.0',
+              'react-dom': '^18.0.0',
+            },
+            dev: {
+              '@types/node': '^20.0.0',
+            },
           },
         },
       },
-    }],
+    ],
   },
   // Forbidden fields not present (valid)
   {
@@ -136,7 +179,11 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       onlyBuiltDependencies: ['esbuild'],
     }),
-    options: [{ forbiddenFields: ['patchedDependencies', 'catalogs'] }],
+    options: [
+      {
+        forbiddenFields: ['patchedDependencies', 'catalogs'],
+      },
+    ],
   },
   // All three options together - valid case
   {
@@ -145,11 +192,15 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       onlyBuiltDependencies: ['esbuild'],
     }),
-    options: [{
-      requiredFields: ['packages'],
-      settings: { onlyBuiltDependencies: ['esbuild'] },
-      forbiddenFields: ['patchedDependencies'],
-    }],
+    options: [
+      {
+        requiredFields: ['packages'],
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
+        forbiddenFields: ['patchedDependencies'],
+      },
+    ],
   },
   // Array with multiple items match
   {
@@ -158,7 +209,13 @@ const valids: ValidTestCase[] = [
       packages: ['packages/*'],
       onlyBuiltDependencies: ['esbuild', 'vite', 'rollup'],
     }),
-    options: [{ settings: { onlyBuiltDependencies: ['esbuild', 'vite', 'rollup'] } }],
+    options: [
+      {
+        settings: {
+          onlyBuiltDependencies: ['esbuild', 'vite', 'rollup'],
+        },
+      },
+    ],
   },
 ]
 
@@ -169,9 +226,11 @@ const invalids: InvalidTestCase[] = [
     code: yaml.stringify({
       packages: ['packages/*'],
     }),
-    options: [{
-      requiredFields: ['packages', 'catalogs'],
-    }],
+    options: [
+      {
+        requiredFields: ['packages', 'catalogs'],
+      },
+    ],
     errors: [
       {
         messageId: 'requiredFieldsMissing',
@@ -185,9 +244,11 @@ const invalids: InvalidTestCase[] = [
     code: yaml.stringify({
       packages: ['packages/*'],
     }),
-    options: [{
-      requiredFields: ['packages', 'catalogs', 'patchedDependencies'],
-    }],
+    options: [
+      {
+        requiredFields: ['packages', 'catalogs', 'patchedDependencies'],
+      },
+    ],
     errors: [
       {
         messageId: 'requiredFieldsMissing',
@@ -201,7 +262,13 @@ const invalids: InvalidTestCase[] = [
     code: yaml.stringify({
       packages: ['packages/*'],
     }),
-    options: [{ settings: { onlyBuiltDependencies: ['esbuild'] } }],
+    options: [
+      {
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -220,7 +287,13 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       onlyBuiltDependencies: ['vite'],
     }),
-    options: [{ settings: { onlyBuiltDependencies: ['esbuild'] } }],
+    options: [
+      {
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -250,7 +323,11 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       linkWorkspacePackages: false,
     }),
-    options: [{ settings: { linkWorkspacePackages: true } }],
+    options: [
+      {
+        settings: { linkWorkspacePackages: true },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -322,7 +399,9 @@ const invalids: InvalidTestCase[] = [
     options: [
       {
         requiredFields: ['catalogs'],
-        settings: { onlyBuiltDependencies: ['esbuild'] },
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
       },
     ],
     verifyAfterFix: false,
@@ -362,7 +441,9 @@ const invalids: InvalidTestCase[] = [
     options: [
       {
         autofix: false,
-        settings: { onlyBuiltDependencies: ['esbuild'] },
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
       },
     ],
     errors: [
@@ -385,7 +466,11 @@ const invalids: InvalidTestCase[] = [
         'foo@1.0.0': 'patches/foo.patch',
       },
     }),
-    options: [{ forbiddenFields: ['patchedDependencies'] }],
+    options: [
+      {
+        forbiddenFields: ['patchedDependencies'],
+      },
+    ],
     errors: [
       {
         messageId: 'forbiddenFieldFound',
@@ -403,7 +488,11 @@ const invalids: InvalidTestCase[] = [
         prod: { react: '*' },
       },
     }),
-    options: [{ forbiddenFields: ['patchedDependencies', 'catalogs'] }],
+    options: [
+      {
+        forbiddenFields: ['patchedDependencies', 'catalogs'],
+      },
+    ],
     errors: [
       {
         messageId: 'forbiddenFieldFound',
@@ -424,7 +513,13 @@ const invalids: InvalidTestCase[] = [
         'foo@1.0.0': 'patches/foo.patch',
       },
     }),
-    options: [{ settings: { patchedDependencies: { 'bar@2.0.0': 'patches/bar.patch' } } }],
+    options: [
+      {
+        settings: {
+          patchedDependencies: { 'bar@2.0.0': 'patches/bar.patch' },
+        },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -443,7 +538,13 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       onlyBuiltDependencies: ['vite', 'esbuild'],
     }),
-    options: [{ settings: { onlyBuiltDependencies: ['esbuild', 'vite'] } }],
+    options: [
+      {
+        settings: {
+          onlyBuiltDependencies: ['esbuild', 'vite'],
+        },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -462,7 +563,13 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       onlyBuiltDependencies: [],
     }),
-    options: [{ settings: { onlyBuiltDependencies: ['esbuild'] } }],
+    options: [
+      {
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -481,7 +588,13 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       patchedDependencies: {},
     }),
-    options: [{ settings: { patchedDependencies: { 'foo@1.0.0': 'patches/foo.patch' } } }],
+    options: [
+      {
+        settings: {
+          patchedDependencies: { 'foo@1.0.0': 'patches/foo.patch' },
+        },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -504,22 +617,28 @@ const invalids: InvalidTestCase[] = [
         },
       },
     }),
-    options: [{
-      settings: {
-        catalogs: {
-          prod: {
-            react: '^18.0.0',
+    options: [
+      {
+        settings: {
+          catalogs: {
+            prod: {
+              react: '^18.0.0',
+            },
           },
         },
       },
-    }],
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
         data: {
           key: 'catalogs',
-          expected: JSON.stringify({ prod: { react: '^18.0.0' } }),
-          actual: JSON.stringify({ prod: { react: '^17.0.0' } }),
+          expected: JSON.stringify({
+            prod: { react: '^18.0.0' },
+          }),
+          actual: JSON.stringify({
+            prod: { react: '^17.0.0' },
+          }),
         },
       },
     ],
@@ -535,7 +654,9 @@ const invalids: InvalidTestCase[] = [
     options: [
       {
         requiredFields: ['catalogs'],
-        settings: { onlyBuiltDependencies: ['esbuild'] },
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
         forbiddenFields: ['patchedDependencies'],
       },
     ],
@@ -566,7 +687,11 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       linkWorkspacePackages: null,
     }),
-    options: [{ settings: { linkWorkspacePackages: true } }],
+    options: [
+      {
+        settings: { linkWorkspacePackages: true },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -585,7 +710,11 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       someNumber: 42,
     }),
-    options: [{ settings: { someNumber: 100 } }],
+    options: [
+      {
+        settings: { someNumber: 100 },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -604,7 +733,11 @@ const invalids: InvalidTestCase[] = [
       packages: ['packages/*'],
       someString: 'foo',
     }),
-    options: [{ settings: { someString: 'bar' } }],
+    options: [
+      {
+        settings: { someString: 'bar' },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -622,7 +755,13 @@ const invalids: InvalidTestCase[] = [
     code: yaml.stringify({
       packages: ['packages/*'],
     }),
-    options: [{ settings: { onlyBuiltDependencies: ['esbuild'] } }],
+    options: [
+      {
+        settings: {
+          onlyBuiltDependencies: ['esbuild'],
+        },
+      },
+    ],
     errors: [
       {
         messageId: 'settingMismatch',
@@ -675,14 +814,16 @@ const invalids: InvalidTestCase[] = [
 
       linkWorkspacePackages: false
     `,
-    options: [{
-      settings: {
-        catalogMode: 'prefer',
-        cleanupUnusedCatalogs: true,
-        shellEmulator: true,
-        trustPolicy: 'no-downgrade',
+    options: [
+      {
+        settings: {
+          catalogMode: 'prefer',
+          cleanupUnusedCatalogs: true,
+          shellEmulator: true,
+          trustPolicy: 'no-downgrade',
+        },
       },
-    }],
+    ],
     errors: (errors) => {
       expect(errors.map(error => [error.messageId, error.message]))
         .toMatchInlineSnapshot(`

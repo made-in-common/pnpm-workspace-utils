@@ -61,8 +61,12 @@ export function parsePnpmWorkspaceYaml(content: string): PnpmWorkspaceYaml {
     }
 
     const key = path[path.length - 1]
-    let pair = map.items.find(i => typeof i.key === 'string' ? i.key === key : i.key.value === key)
-    const keys = map.items.map(i => typeof i.key === 'string' ? i.key : String(i.key.value))
+    let pair = map.items.find(i => typeof i.key === 'string'
+      ? i.key === key
+      : i.key.value === key)
+    const keys = map.items.map(i => typeof i.key === 'string'
+      ? i.key
+      : String(i.key.value))
     if (!pair) {
       let index = 0
       // Find the index to insert with sorted
