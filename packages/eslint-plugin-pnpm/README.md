@@ -36,6 +36,28 @@ export default [
 ]
 ```
 
+### With `defineConfig` and `extends`
+
+```js
+// eslint.config.mjs
+import pluginPnpm from 'eslint-plugin-pnpm'
+import { defineConfig } from 'eslint/config'
+
+export default defineConfig(
+  {
+    ignores: ['**/node_modules/**', '**/dist/**'],
+  },
+  {
+    files: ['package.json', '**/package.json'],
+    extends: pluginPnpm.configs.json,
+  },
+  {
+    files: ['pnpm-workspace.yaml'],
+    extends: pluginPnpm.configs.yaml,
+  },
+)
+```
+
 ### Manual Configuration
 
 ```js
