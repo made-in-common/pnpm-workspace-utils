@@ -1328,6 +1328,163 @@ const invalids: InvalidTestCase[] = [
       `)
     },
   },
+  {
+    name: 'Object requiredFields - preserves document start marker',
+    filename: 'pnpm-workspace.yaml',
+    code: '---\npackages: []\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "---
+        minimumReleaseAge: 1440
+
+        packages: []
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - preserves YAML directive and document start marker',
+    filename: 'pnpm-workspace.yaml',
+    code: '%YAML 1.2\n---\npackages: []\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "%YAML 1.2
+        ---
+        minimumReleaseAge: 1440
+
+        packages: []
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - inserts into flow mapping',
+    filename: 'pnpm-workspace.yaml',
+    code: '{packages: []}\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "{ packages: [], minimumReleaseAge: 1440 }
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - preserves directive with flow mapping',
+    filename: 'pnpm-workspace.yaml',
+    code: '%YAML 1.2\n---\n{packages: []}\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "%YAML 1.2
+        ---
+        { packages: [], minimumReleaseAge: 1440 }
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - empty document with start marker',
+    filename: 'pnpm-workspace.yaml',
+    code: '---\n',
+    options: [
+      {
+        requiredFields: {
+          minimumReleaseAge: 1440,
+        },
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"minimumReleaseAge"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "---
+        minimumReleaseAge: 1440
+        "
+      `)
+    },
+  },
+  {
+    name: 'Object requiredFields - preserves __proto__ as an own field',
+    filename: 'pnpm-workspace.yaml',
+    code: yaml.stringify({
+      packages: ['packages/*'],
+    }),
+    options: [
+      {
+        requiredFields: JSON.parse('{"__proto__":1440}'),
+      },
+    ],
+    errors: [
+      {
+        messageId: 'requiredFieldsMissing',
+        data: { keys: '"__proto__"' },
+      },
+    ],
+    output: (out) => {
+      expect(out).toMatchInlineSnapshot(`
+        "__proto__: 1440
+
+        packages:
+          - packages/*
+        "
+      `)
+    },
+  },
 ]
 
 runYaml({

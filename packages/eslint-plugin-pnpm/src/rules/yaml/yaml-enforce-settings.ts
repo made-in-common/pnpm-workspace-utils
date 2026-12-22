@@ -1,7 +1,7 @@
 import type { YAMLMap, Scalar as YAMLScalar } from 'yaml'
 import { isDeepEqual, toArray } from '@antfu/utils'
 import { basename, normalize } from 'pathe'
-import yaml from 'yaml'
+import yaml, { isMap, isScalar } from 'yaml'
 import { createEslintRule } from '../../utils/create'
 import { getPnpmWorkspace } from '../../utils/workspace'
 
@@ -120,11 +120,11 @@ export default createEslintRule<Options, MessageIds>({
     const doc = workspace.getDocument()
 
     const missingFields: string[] = []
-    const missingFixableFields: Record<string, any> = {}
+    const missingFixableFields = new Map<string, any>()
     for (const [key, defaultValue] of requiredFieldsMap) {
       if (!Object.hasOwn(parsed, key)) {
         if (defaultValue !== undefined)
-          missingFixableFields[key] = defaultValue
+          missingFixableFields.set(key, defaultValue)
         else
           missingFields.push(key)
       }
@@ -141,8 +141,12 @@ export default createEslintRule<Options, MessageIds>({
         },
       })
     }
-    const missingFixableKeys = Object.keys(missingFixableFields)
-    if (missingFixableKeys.length > 0) {
+    if (missingFixableFields.size > 0) {
+      const contents = doc.contents
+      const isBlockMap = isMap(contents) && !contents.flow && !!contents.range
+      const isFlowMap = isMap(contents) && !!contents.flow
+      const isEmptyDoc = contents == null || (isScalar(contents) && contents.value == null)
+
       context.report({
         loc: {
           start: context.sourceCode.getLocFromIndex(0),
@@ -150,18 +154,29 @@ export default createEslintRule<Options, MessageIds>({
         },
         messageId: 'requiredFieldsMissing',
         data: {
-          keys: missingFixableKeys.map(i => JSON.stringify(i)).join(', '),
+          keys: Array.from(missingFixableFields.keys(), i => JSON.stringify(i)).join(', '),
         },
-        fix: autofix
+        fix: autofix && (isBlockMap || isFlowMap || isEmptyDoc)
           ? (fixer) => {
               const text = context.sourceCode.text
-              const serialized = yaml.stringify(missingFixableFields, { collectionStyle: 'block' })
-              if (text.trim().length === 0)
-                return fixer.replaceTextRange([0, text.length], serialized)
-              const replacer = text.startsWith('\n') || text.startsWith('\r\n')
-                ? serialized
-                : `${serialized}\n`
-              return fixer.insertTextBeforeRange([0, 0], replacer)
+              if (isBlockMap) {
+                const insertPos = contents.range![0]
+                const lineStart = text.lastIndexOf('\n', insertPos - 1) + 1
+                const indent = text.slice(lineStart, insertPos)
+                const serialized = yaml.stringify(missingFixableFields, { collectionStyle: 'block' })
+                const formatted = indent
+                  ? serialized.replace(/^(?!$)/gm, indent)
+                  : serialized
+                return fixer.insertTextBeforeRange([lineStart, lineStart], `${formatted}\n`)
+              }
+              const nextDoc: yaml.Document = yaml.parseDocument(text)
+              if (isMap(nextDoc.contents)) {
+                for (const [key, value] of missingFixableFields)
+                  nextDoc.contents.items.push(nextDoc.createPair(key, value))
+                return fixer.replaceTextRange([0, text.length], nextDoc.toString())
+              }
+              nextDoc.contents = nextDoc.createNode(missingFixableFields)
+              return fixer.replaceTextRange([0, text.length], nextDoc.toString({ collectionStyle: 'block' }))
             }
           : undefined,
       })
