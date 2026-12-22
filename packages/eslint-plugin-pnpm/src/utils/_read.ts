@@ -31,30 +31,46 @@ export function createPnpmWorkspace(sourceFile: string): string {
 export function readPnpmWorkspace(
   filepath: string,
 ): PnpmWorkspaceYamlExtended | undefined {
-  const content = fs.readFileSync(filepath, 'utf-8')
-  const workspace = parsePnpmWorkspaceYaml(content)
+  let baseContent = fs.readFileSync(filepath, 'utf-8')
+  const workspace = parsePnpmWorkspaceYaml(baseContent)
 
   let queueTimer: ReturnType<typeof setTimeout> | undefined
   const queue: ((workspace: PnpmWorkspaceYaml) => void)[] = []
 
   const write = (): void => {
-    fs.writeFileSync(filepath, workspace.toString())
+    const output = workspace.toString()
+    if (output !== baseContent) {
+      fs.writeFileSync(filepath, output)
+      baseContent = output
+    }
   }
   const hasQueue = (): boolean => queueTimer != null
+  const setContent = (newContent: string): void => {
+    if (queueTimer != null) {
+      clearTimeout(queueTimer)
+      queueTimer = undefined
+    }
+    baseContent = newContent
+    queue.length = 0
+    workspace.setContent(newContent)
+  }
   const queueChange = (fn: (doc: PnpmWorkspaceYaml) => void, order?: 'pre' | 'post'): void => {
-    if (order === 'pre')
+    if (order === 'pre') {
       queue.unshift(fn)
-    else
+      workspace.setContent(baseContent)
+      for (const item of queue)
+        item(workspace)
+    }
+    else {
       queue.push(fn)
+      fn(workspace)
+    }
 
     if (queueTimer != null)
       clearTimeout(queueTimer)
     queueTimer = setTimeout(() => {
       queueTimer = undefined
-      const clone = [...queue]
       queue.length = 0
-      for (const fn of clone)
-        fn(workspace)
       if (workspace.hasChanged())
         write()
     }, 1000)
@@ -64,6 +80,7 @@ export function readPnpmWorkspace(
     filepath,
     lastRead: Date.now(),
     ...workspace,
+    setContent,
     hasQueue,
     queueChange,
   }

@@ -108,11 +108,14 @@ export default createEslintRule<Options, MessageIds>({
                     workspace.setPackage(catalog, packageName, autoInsertDefaultSpecifier)
                   }, 'pre')
                 }
+                const nextText = catalog === 'default'
+                  ? JSON.stringify('catalog:')
+                  : JSON.stringify(`catalog:${catalog}`)
+                if (nextText === context.sourceCode.getText(property.value as any))
+                  return null
                 return fixer.replaceText(
                   property.value as any,
-                  catalog === 'default'
-                    ? JSON.stringify('catalog:')
-                    : JSON.stringify(`catalog:${catalog}`),
+                  nextText,
                 )
               },
         })
