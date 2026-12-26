@@ -1,6 +1,8 @@
 import type { InvalidTestCase, ValidTestCase } from 'eslint-vitest-rule-tester'
-import { expect } from 'vitest'
-import { getMockedWorkspace, runJson } from '../../utils/_test'
+import { Linter } from 'eslint'
+import * as jsoncParser from 'jsonc-eslint-parser'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { getMockedFindPnpmWorkspace, getMockedWorkspace, runJson } from '../../utils/_test'
 import rule, { RULE_NAME } from './json-valid-catalog'
 
 const valids: ValidTestCase[] = [
@@ -183,4 +185,41 @@ runJson({
   rule,
   valid: valids,
   invalid: invalids,
+})
+
+describe(`${RULE_NAME} without pnpm-workspace.yaml`, () => {
+  beforeEach(() => {
+    getMockedFindPnpmWorkspace().mockReturnValue(undefined)
+  })
+
+  afterEach(() => {
+    getMockedFindPnpmWorkspace().mockReset()
+  })
+
+  function lint(packageJson: object) {
+    return new Linter().verify(JSON.stringify(packageJson, null, 2), {
+      files: ['package.json'],
+      languageOptions: { parser: jsoncParser },
+      plugins: {
+        pnpm: {
+          rules: { [RULE_NAME]: rule },
+        },
+      },
+      rules: { [`pnpm/${RULE_NAME}`]: 'error' },
+    }, { filename: 'package.json' })
+  }
+
+  it('ignores package.json that does not use catalogs', () => {
+    expect(lint({
+      name: 'demo',
+      dependencies: { react: '^18.2.0' },
+    })).toEqual([])
+  })
+
+  it('throws when a catalog is used', () => {
+    expect(() => lint({
+      dependencies: { react: 'catalog:' },
+    }))
+      .toThrow('pnpm-workspace.yaml not found')
+  })
 })

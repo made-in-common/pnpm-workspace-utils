@@ -78,14 +78,18 @@ export default createEslintRule<Options, MessageIds>({
       fields = DEFAULT_FIELDS,
     } = options || {}
 
+    const catalogDependencies = Array.from(iterateDependencies(context, fields))
+      .filter(({ specifier }) => specifier.startsWith('catalog:'))
+
+    // Projects that don't use catalogs don't need a `pnpm-workspace.yaml`
+    if (!catalogDependencies.length)
+      return {}
+
     const workspace = getPnpmWorkspace(context)
     if (!workspace || !isWorkspacePackageJson(context.filename, workspace))
       return {}
 
-    for (const { packageName, specifier, property } of iterateDependencies(context, fields)) {
-      if (!specifier.startsWith('catalog:'))
-        continue
-
+    for (const { packageName, specifier, property } of catalogDependencies) {
       const currentCatalog = specifier.replace(/^catalog:/, '').trim() || 'default'
       const existingCatalogs = workspace.getPackageCatalogs(packageName)
       if (!existingCatalogs.includes(currentCatalog)) {
